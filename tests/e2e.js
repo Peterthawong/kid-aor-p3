@@ -459,6 +459,15 @@ function pageTest() {
     const rec = { spoken: [], cancels: 0 };
     synth.speak = u => { rec.spoken.push(u); };      // keep the headless run silent + observable
     synth.cancel = () => { rec.cancels++; };
+    const RealUtter = window.SpeechSynthesisUtterance;
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; };   // plain object so any fake voice is accepted
+    const V = (name, lang) => ({ name, lang });
+    const zira = V('Microsoft Zira - English (United States)', 'en-US');
+    const kanya = V('Kanya', 'th-TH');
+    const premwadee = V('Microsoft Premwadee Online (Natural) - Thai (Thailand)', 'th-TH');
+    const googleThai = V('Google ภาษาไทย', 'th-TH');
+    let voices = [zira, kanya, googleThai, premwadee];
+    synth.getVoices = () => voices;
     const last = () => rec.spoken[rec.spoken.length - 1];
     const aiBtns = () => [...document.querySelectorAll('#tutor-chat-feed [data-speak-key]')];
     const msgs = () => appState.tutorChat.messages;
@@ -524,6 +533,52 @@ function pageTest() {
     ok('sound back on', appState.sessionState.soundEnabled === true);
     click('toggleAutoSpeak');   // turn auto-speak off again
 
+
+    // --- Thai voice selection (never an English voice)
+    const spokeWith = () => { const n0 = rec.spoken.length; speakThai('ทดสอบเสียง'); return rec.spoken.length === n0 + 1 ? last().voice : null; };
+    ok('voice pick: Premwadee/Natural beats Google and Kanya', pickThaiVoice() === premwadee && spokeWith() === premwadee);
+    voices = [zira, kanya, googleThai];
+    ok('voice pick: Google beats other Thai voices', pickThaiVoice() === googleThai && spokeWith() === googleThai);
+    voices = [zira, V('Microsoft Niwat Online (Natural)', 'th-TH'), V('Microsoft Achara Online', 'th-TH')];
+    ok('voice pick: Niwat before Achara (priority order)', /Niwat/.test(pickThaiVoice().name));
+    voices = [zira, kanya];
+    ok('voice pick: other Thai voice (Kanya) is used when no preferred one', pickThaiVoice() === kanya && spokeWith() === kanya);
+    voices = [zira, V('Android Thai', 'th_TH')];
+    ok('voice pick: lang with underscore th_TH counts as Thai', !!pickThaiVoice() && spokeWith() !== null);
+    voices = [V('Some English Voice', 'en-GB'), V('Thai-looking name but German', 'de-DE')];
+    ok('voice pick: names that merely sound Thai are ignored if lang is not th', pickThaiVoice() === null);
+
+    // --- no Thai voice at all: do not speak, show the notice in chat
+    voices = [zira, V('Microsoft David', 'en-US')];
+    const nBefore = rec.spoken.length, cBefore = rec.cancels;
+    const result = speakThai('ข้อความภาษาไทย', null, { manual: true });
+    ok('no Thai voice: speakThai returns false and nothing is spoken', result === false && rec.spoken.length === nBefore);
+    ok('no Thai voice: current speech is cancelled', rec.cancels > cBefore);
+    ok('no Thai voice: friendly notice appears in the chat', msgs()[msgs().length - 1].text === 'อุปกรณ์นี้ยังไม่รองรับเสียงภาษาไทย (แนะนำเปิดใน Microsoft Edge หรือมือถือ)');
+    aiBtns()[0].click();
+    ok('no Thai voice: Listen button shows the notice instead of an English voice', rec.spoken.length === nBefore && msgs()[msgs().length - 1].text.includes('ยังไม่รองรับเสียงภาษาไทย'));
+    // automatic reading tells the child only once, then stays quiet
+    appState.sessionState.autoSpeakTutor = true;
+    const countNotices = () => msgs().filter(m => m.text.includes('ยังไม่รองรับเสียงภาษาไทย')).length;
+    speechNoticeShown['no-thai-voice'] = false;
+    addTutorMessage('ai', 'ข้อความอัตโนมัติ 1'); const k1 = countNotices();
+    addTutorMessage('ai', 'ข้อความอัตโนมัติ 2'); const k2 = countNotices();
+    ok('no Thai voice: auto-speak shows the notice once, not on every message', k2 === k1 && rec.spoken.length === nBefore);
+    appState.sessionState.autoSpeakTutor = false;
+
+    // --- voices that load late (voiceschanged)
+    voices = [];
+    const nLate = rec.spoken.length;
+    const early = speakThai('รอเสียงโหลด');
+    ok('voices not loaded yet: waits instead of failing', early === true && rec.spoken.length === nLate);
+    voices = [zira, premwadee];
+    synth.dispatchEvent(new Event('voiceschanged'));
+    ok('after voiceschanged the Thai voice speaks', rec.spoken.length === nLate + 1 && last().voice === premwadee && last().text === 'รอเสียงโหลด');
+    const nLate2 = rec.spoken.length; voices = [];
+    speakThai('คำขอเก่า'); speakThai('คำขอใหม่ล่าสุด');
+    voices = [kanya]; synth.dispatchEvent(new Event('voiceschanged'));
+    ok('several waiting requests: only the latest one is spoken', rec.spoken.length === nLate2 + 1 && last().text === 'คำขอใหม่ล่าสุด');
+
     // --- safe when speechSynthesis does not exist at all
     const own = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
     let overridden = false;
@@ -541,7 +596,8 @@ function pageTest() {
       appState.sessionState.autoSpeakTutor = false;
       if (own) Object.defineProperty(window, 'speechSynthesis', own); else delete window.speechSynthesis;
     }
-    delete synth.speak; delete synth.cancel;   // restore the real methods
+    delete synth.speak; delete synth.cancel; delete synth.getVoices;   // restore the real methods
+    window.SpeechSynthesisUtterance = RealUtter;
     ok('real speechSynthesis restored', typeof window.speechSynthesis.speak === 'function');
 
     // --- real (unpatched) call in this headless browser must not throw even without a Thai voice
@@ -571,6 +627,25 @@ function pageTest() {
     clearApiSettings(); ok('clear api -> offline', !isLlmMode());
   });
 
+
+  /* ================= K. NO voiceschanged EVER FIRES (timeout path) ================= */
+  guard('tts-timeout', () => {
+    const synth = window.speechSynthesis;
+    let spoken = 0;
+    synth.speak = () => { spoken++; };
+    synth.cancel = () => {};
+    synth.getVoices = () => [];                       // list never loads, event never fires
+    speechNoticeShown['no-thai-voice'] = false;
+    const before = appState.tutorChat.messages.length;
+    const r = speakThai('ไม่มีอีเวนต์', null, { manual: true });
+    ok('timeout path: request is accepted and waits', r === true && spoken === 0);
+    setTimeout(() => {
+      const last = appState.tutorChat.messages[appState.tutorChat.messages.length - 1];
+      ok('timeout path: gives up after ~1.5s, nothing spoken, notice shown', spoken === 0 && last && /ยังไม่รองรับเสียงภาษาไทย/.test(last.text) && appState.tutorChat.messages.length >= Math.min(30, before + 1));
+      delete synth.speak; delete synth.cancel; delete synth.getVoices;
+    }, 1900);
+  });
+
   return R;
 }
 
@@ -586,7 +661,7 @@ function main() {
       R.push((window.__errs.length === 0 ? 'PASS' : 'FAIL') + ' no JS/console errors (' + window.__errs.length + ')');
       window.__errs.forEach(function(e){ R.push('  ' + e); });
       document.body.insertAdjacentHTML('beforeend', '<pre id="o' + 'ut">' + R.join('\\n').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</pre>');
-    }, 400); })();
+    }, 2600); })();
   </script>`;
   const page = html.replace('<head>', '<head>' + errCatcher).replace('</body>', runner + '</body>');
 

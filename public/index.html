@@ -491,10 +491,24 @@ function cleanForSpeech(text) {
     .trim();
 }
 
-function pickThaiVoice() {
+// Thai voices only (lang th / th-TH / th_TH). Never fall back to an English voice reading Thai.
+// Preferred (clearer, usually "Natural"/online voices) first, then any other Thai voice (e.g. Kanya).
+const PREFERRED_THAI_VOICES = ['Premwadee', 'Niwat', 'Achara', 'Google', 'Natural'];
+
+function getThaiVoices() {
   try {
-    return (window.speechSynthesis.getVoices() || []).find(v => /^th\b/i.test(v.lang || '') || /^th[-_]/i.test(v.lang || '')) || null;
-  } catch (e) { return null; }
+    return (window.speechSynthesis.getVoices() || []).filter(v => /^th([-_]|$)/i.test(v.lang || ''));
+  } catch (e) { return []; }
+}
+
+function pickThaiVoice() {
+  const rank = v => {
+    const at = PREFERRED_THAI_VOICES.findIndex(n => (v.name || '').toLowerCase().includes(n.toLowerCase()));
+    return at < 0 ? PREFERRED_THAI_VOICES.length : at;    // preferred names first, other Thai voices last
+  };
+  const list = getThaiVoices();
+  if (!list.length) return null;
+  return list.map((v, i) => ({ v, i, r: rank(v) })).sort((x, y) => x.r - y.r || x.i - y.i)[0].v;
 }
 
 function setSpeakingKey(key) {
@@ -502,23 +516,65 @@ function setSpeakingKey(key) {
   updateSpeakButtons();
 }
 
-// Never throws: returns false when speech is unsupported or there is nothing to say.
-function speakThai(text, key = null) {
+// The voice list loads asynchronously in most browsers: wait for "voiceschanged" (max ~1.5s).
+function voicesLoaded() {
+  try { return (window.speechSynthesis.getVoices() || []).length > 0; } catch (e) { return false; }
+}
+function whenVoicesReady(cb) {
+  if (voicesLoaded()) { cb(); return; }
+  const synth = window.speechSynthesis;
+  let finished = false, timer = null;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    try { synth.removeEventListener('voiceschanged', finish); } catch (e) { /* ignore */ }
+    cb();
+  };
+  try { synth.addEventListener('voiceschanged', finish); } catch (e) { /* ignore */ }
+  timer = setTimeout(finish, 1500);
+}
+
+const speechNoticeShown = {};
+function notifySpeechProblem(reason, manual) {
+  if (speechNoticeShown[reason] && !manual) return;     // automatic reading: tell the child only once
+  speechNoticeShown[reason] = true;
+  addTutorMessage('ai', reason === 'unsupported'
+    ? 'เบราว์เซอร์นี้ยังอ่านออกเสียงภาษาไทยไม่ได้ ลองอ่านข้อความเองหรือให้ผู้ใหญ่ช่วยนะ 😊'
+    : 'อุปกรณ์นี้ยังไม่รองรับเสียงภาษาไทย (แนะนำเปิดใน Microsoft Edge หรือมือถือ)', 0, false, true);
+}
+
+let speakToken = 0;
+// Never throws. Returns false when it cannot speak now (no API / nothing to say / no Thai voice);
+// true when speech started or is waiting a moment for the voice list to load.
+function speakThai(text, key = null, opts = {}) {
   try {
-    if (!ttsAvailable()) return false;
+    if (!ttsAvailable()) { notifySpeechProblem('unsupported', opts.manual); return false; }
     const clean = cleanForSpeech(text);
     if (!clean) return false;
-    window.speechSynthesis.cancel();            // never overlap two voices
-    const utter = new SpeechSynthesisUtterance(clean);
-    utter.lang = 'th-TH';
-    utter.rate = 0.95;
-    const voice = pickThaiVoice();
-    if (voice) utter.voice = voice;
-    utter.onstart = () => setSpeakingKey(key);
-    const done = () => { if (speakingKey === key) setSpeakingKey(null); };
-    utter.onend = done;
-    utter.onerror = done;
-    window.speechSynthesis.speak(utter);
+    const token = ++speakToken;               // the latest request wins if several are waiting
+    const run = () => {
+      const voice = pickThaiVoice();
+      if (!voice) {                           // no Thai voice at all: do NOT let an English voice read Thai
+        try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+        setSpeakingKey(null);
+        notifySpeechProblem('no-thai-voice', opts.manual);
+        return false;
+      }
+      window.speechSynthesis.cancel();        // never overlap two voices
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = 'th-TH';
+      utter.rate = 0.95;
+      utter.voice = voice;
+      utter.onstart = () => setSpeakingKey(key);
+      const done = () => { if (speakingKey === key) setSpeakingKey(null); };
+      utter.onend = done;
+      utter.onerror = done;
+      window.speechSynthesis.speak(utter);
+      return true;
+    };
+    if (voicesLoaded()) return run();
+    whenVoicesReady(() => { if (token === speakToken) { try { run(); } catch (e) { /* ignore */ } } });
     return true;
   } catch (e) { return false; }
 }
@@ -533,9 +589,7 @@ function toggleSpeakMessage(key) {
   if (speakingKey === key) { stopSpeaking(); return; }
   const idx = appState.tutorChat.messages.findIndex((m, i) => String(m.id || 'i' + i) === String(key));
   if (idx < 0) return;
-  if (!speakThai(appState.tutorChat.messages[idx].text, key)) {
-    addTutorMessage('ai', 'เบราว์เซอร์นี้ยังอ่านออกเสียงภาษาไทยไม่ได้ ลองอ่านข้อความเองหรือให้ผู้ใหญ่ช่วยนะ 😊', 0, false, true);
-  }
+  speakThai(appState.tutorChat.messages[idx].text, key, { manual: true });
 }
 
 function updateSpeakButtons() {
@@ -2827,6 +2881,8 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   ['json-modal', 'api-modal'].forEach(id => closeModal(id));
 });
+
+try { if (ttsAvailable()) window.speechSynthesis.getVoices(); } catch (e) { /* ignore */ }
 
 // Boot Application
 renderAll();
