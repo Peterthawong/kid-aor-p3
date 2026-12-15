@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คิดอ๋อ! ป.3 — ต้นแบบการเรียนรู้เชิงความเข้าใจ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #F8FAFC;
+      color: #1E293B;
+      font-size: 18px;
+      line-height: 1.6;
+    }
+    .touch-btn {
+      min-height: 52px;
+      min-width: 52px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .touch-btn:active {
+      transform: scale(0.96);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.25s ease-out forwards;
+    }
+    @keyframes shakeGentle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    .shake-gentle {
+      animation: shakeGentle 0.35s ease-in-out;
+    }
+    @keyframes spinFan { to { transform: rotate(360deg); } }
+    @keyframes steamUp { 0% { opacity: 0; transform: translateY(6px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+    @keyframes glowPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    @keyframes waveOut { 0% { opacity: 0; transform: translateX(-4px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateX(6px); } }
+    @keyframes windMove { 0% { opacity: 0; transform: translateX(-6px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateX(10px); } }
+    .anim-spin { animation: spinFan 0.6s linear infinite; transform-box: fill-box; transform-origin: center; }
+    .anim-steam { animation: steamUp 1.4s ease-in-out infinite; }
+    .anim-glow { animation: glowPulse 1s ease-in-out infinite; }
+    .anim-wave { animation: waveOut 1.2s ease-out infinite; }
+    .anim-wind { animation: windMove 0.8s linear infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-spin, .anim-steam, .anim-glow, .anim-wave, .anim-wind, .pop-in { animation: none; }
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 8px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ZONE 1: TOP BAR -->
+  <header class="bg-white border-b-2 border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl shadow-sm">🦉</div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-800 leading-tight">คิดอ๋อ! ป.3</h1>
+          <p class="text-xs text-slate-500">เรียนแบบเข้าใจ ไม่ต้องท่องจำ</p>
+        </div>
+      </div>
+
+      <!-- Subject Switcher -->
+      <nav class="flex items-center gap-2 flex-wrap" id="subject-tabs">
+        <button onclick="switchSubject('math')" data-sub="math" class="sub-tab touch-btn px-4 py-2 rounded-2xl font-semibold text-base border-2 flex items-center gap-2">
+          <span>🧮</span><span>คณิตศาสตร์</span>
+        </button>
+        <button onclick="switchSubject('science')" data-sub="science" class="sub-tab touch-btn px-4 py-2 rounded-2xl font-semibold text-base border-2 flex items-center gap-2">
+          <span>🔬</span><span>วิทยาศาสตร์</span>
+        </button>
+        <button onclick="switchSubject('english')" data-sub="english" class="sub-tab touch-btn px-4 py-2 rounded-2xl font-semibold text-base border-2 flex items-center gap-2">
+          <span>🌍</span><span>ภาษาอังกฤษ</span>
+        </button>
+      </nav>
+
+      <!-- Utility Controls -->
+      <div class="flex items-center gap-2">
+        <div class="bg-amber-50 border-2 border-amber-200 px-3 py-1.5 rounded-2xl flex items-center gap-1.5 font-bold text-amber-700" title="ดาวความเข้าใจ">
+          <span>⭐</span><span id="stars-count">0</span><span class="text-xs font-semibold text-amber-600">/18</span>
+        </div>
+        <button onclick="toggleSound()" id="sound-btn" aria-label="เปิด/ปิดเสียงเอฟเฟกต์" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-lg" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊</button>
+        <button onclick="openModal('json-modal')" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold" title="ดู State JSON สำหรับ Developer">📊 State</button>
+        <button onclick="openModal('api-modal')" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold" title="ตั้งค่า AI API">⚙️ AI</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- ZONE 2: INTERACTIVE STAGE (68% -> 8 cols) -->
+    <section class="lg:col-span-8 bg-white rounded-3xl border-2 border-slate-200 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
+      <!-- Lesson Switcher -->
+      <div id="lesson-switcher" role="group" aria-label="เลือกบทเรียน" class="flex flex-wrap gap-2"></div>
+      <!-- Mission Header & Step Indicator -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <span id="stage-badge" class="inline-block text-xs font-bold px-3 py-1 rounded-full mb-1">วิชา</span>
+          <h2 id="stage-title" class="text-xl sm:text-2xl font-bold text-slate-800">ชื่อภารกิจ</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-medium text-slate-500 mr-1">ด่านย่อย:</span>
+          <div id="step-dots" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Scenario Hook -->
+      <div id="stage-scenario" class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 text-slate-700 text-base sm:text-lg">
+        <!-- Injected dynamically -->
+      </div>
+
+      <!-- Dynamic Interactive Canvas -->
+      <div id="interactive-stage" class="min-h-[340px] flex flex-col justify-between gap-4">
+        <!-- Subject UI injected here -->
+      </div>
+
+      <!-- Concept Insight Banner (Shows when step completed) -->
+      <div id="insight-banner" class="hidden pop-in bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <p class="font-bold text-emerald-800 text-lg">✨ อ๋อ! เข้าใจแล้วใช่ไหม!</p>
+          <p id="insight-text" class="text-emerald-700 text-base"></p>
+        </div>
+        <button id="next-step-btn" onclick="goNextStep()" class="touch-btn px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-sm whitespace-nowrap">
+          ไปด่านต่อไป ➜
+        </button>
+      </div>
+    </section>
+
+    <!-- ZONE 3: SOCRATIC TUTOR BOX (32% -> 4 cols) -->
+    <aside class="lg:col-span-4 bg-white rounded-3xl border-2 border-indigo-200 shadow-sm flex flex-col h-[560px] lg:sticky lg:top-24 overflow-hidden">
+      <!-- Tutor Header -->
+      <div class="bg-indigo-50 border-b border-indigo-100 p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-full bg-indigo-600 text-white flex items-center justify-center text-2xl shadow-sm">🤖</div>
+          <div>
+            <h3 class="font-bold text-indigo-950 text-lg leading-tight">พี่ม่อน AI Tutor</h3>
+            <p id="tutor-mode-label" class="text-xs text-indigo-600 font-medium">โหมด: ผู้ช่วยชวนคิด (ไม่เฉลยตรงๆ)</p>
+          </div>
+        </div>
+        <button onclick="requestManualHint()" class="touch-btn px-3 py-1.5 bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-sm rounded-xl shadow-sm flex items-center gap-1">
+          <span>💡</span><span>ขอคำใบ้</span>
+        </button>
+      </div>
+
+      <!-- Chat Feed -->
+      <div id="tutor-chat-feed" role="log" aria-live="polite" class="flex-1 overflow-y-auto p-4 space-y-3 custom-scroll bg-slate-50/50">
+        <!-- Messages rendered here -->
+      </div>
+
+      <!-- Student Quick Reply & Input -->
+      <div class="p-3 bg-white border-t border-slate-200 space-y-2">
+        <div id="quick-replies" class="flex flex-wrap gap-1.5">
+          <button onclick="sendStudentMessage('หนูไม่แน่ใจเลยค่ะ/ครับ')" class="text-xs px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">🤔 ยังงงอยู่เลย</button>
+          <button onclick="sendStudentMessage('ลองทำดูแล้วค่ะ/ครับ')" class="text-xs px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">👀 ลองดูแล้ว</button>
+          <button onclick="sendStudentMessage('อ๋อ เข้าใจเหตุผลแล้ว!')" class="text-xs px-3 py-1.5 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-medium">💡 อ๋อ เข้าใจแล้ว!</button>
+        </div>
+        <form onsubmit="handleChatSubmit(event)" class="flex gap-2">
+          <input id="chat-input" aria-label="พิมพ์ข้อความถึงพี่ม่อน" type="text" placeholder="พิมพ์บอกความคิดของหนู..." class="flex-1 px-3.5 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-400 focus:outline-none text-base" />
+          <button type="submit" aria-label="ส่งข้อความ" class="touch-btn px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl">ส่ง</button>
+        </form>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- MODAL: JSON STATE INSPECTOR (FOR HANDOFF) -->
+  <div id="json-modal" role="dialog" aria-modal="true" aria-label="State JSON" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-xl flex flex-col max-h-[85vh]">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xl font-bold text-slate-800">📊 Live State & Misconception Log (JSON)</h3>
+        <button onclick="closeModal('json-modal')" aria-label="ปิดหน้าต่าง" class="touch-btn px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+      </div>
+      <p class="text-sm text-slate-600 mb-3">ข้อมูลนี้ถูกอัปเดตแบบ Real-time และบันทึกใน <code>localStorage</code> เพื่อใช้วิเคราะห์จุดที่เด็กเข้าใจคลาดเคลื่อน</p>
+      <pre id="json-preview" class="flex-1 overflow-auto bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs sm:text-sm custom-scroll"></pre>
+      <div class="mt-4 flex justify-between items-center gap-2">
+        <button onclick="resetAllProgress()" class="px-4 py-2 bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold rounded-xl text-sm">🗑️ ล้างข้อมูลเริ่มใหม่ทั้งหมด</button>
+        <button onclick="copyJsonState()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm">📋 คัดลอก JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AI API SETTINGS -->
+  <div id="api-modal" role="dialog" aria-modal="true" aria-label="ตั้งค่า AI API" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xl font-bold text-slate-800">⚙️ ตั้งค่า AI Tutor API (ทางเลือก)</h3>
+        <button onclick="closeModal('api-modal')" aria-label="ปิดหน้าต่าง" class="touch-btn px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+      </div>
+      <p class="text-sm text-slate-600 mb-4">หากเว้นว่างไว้ ระบบจะใช้ <strong>Smart Rule-Based Socratic Engine</strong> ที่ทำงานได้ทันทีโดยไม่ต้องใช้เน็ตหรือ API Key</p>
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <span class="text-sm font-semibold text-slate-600">ตัวอย่าง:</span>
+        <button type="button" onclick="applyApiPreset('openai')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">OpenAI</button>
+        <button type="button" onclick="applyApiPreset('gemini')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">Gemini</button>
+        <span class="text-xs text-slate-500">(กดแล้วเติม Endpoint/Model ให้ ส่วน API Key ต้องใส่เอง)</span>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">API Endpoint (OpenAI-compatible)</label>
+          <input id="api-endpoint" type="text" placeholder="https://.../v1/chat/completions" class="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Model Name</label>
+          <input id="api-model" type="text" placeholder="เช่น gpt-4o-mini" class="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">API Key</label>
+          <input id="api-key" type="password" autocomplete="off" placeholder="API Key ของผู้ให้บริการ" class="w-full px-3 py-2 border-2 border-slate-200 rounded-xl text-sm" />
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="clearApiSettings()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">ใช้โหมดออฟไลน์</button>
+        <button onclick="saveApiSettings()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm">บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+   1. CORE STATE & DATA MODEL (Aligned with Section 4 Blueprint)
+============================================================================ */
+const STORAGE_KEY = 'kidaor_p3_state_v1';
+
+function createInitialState() {
+  return {
+    studentProfile: {
+      name: "น้องต้นกล้า",
+      grade: "P3_Term2",
+      starsEarned: 0,
+      completedSteps: [] // e.g., ["math_1", "science_1"]
+    },
+    sessionState: {
+      activeSubject: "math", // 'math' | 'science' | 'english'
+      activeLessons: { math: 1, science: 1, english: 1 },
+      steps: { math: { 1: 1, 2: 1 }, science: { 1: 1, 2: 1 }, english: { 1: 1, 2: 1 } }, // steps[subject][lesson]
+      attemptCountInCurrentStep: 0,
+      soundEnabled: true
+    },
+    stageState: {
+      math: {
+        // Step 1: 12 / 3, Step 2: 14 / 4, Step 3: 15 / 4 (pre-filled mistake 2 each, rem 7)
+        1: { total: 12, boxes: [0, 0, 0], solved: false, reflectionOk: false },
+        2: { total: 14, boxes: [0, 0, 0, 0], solved: false, reflectionOk: false },
+        3: { total: 15, boxes: [2, 2, 2, 2], solved: false, reflectionOk: false }
+      },
+      science: {
+        1: {
+          predictions: {}, // itemId -> 'attract' | 'no'
+          tested: false,
+          reflectionOk: false
+        },
+        2: {
+          selectedPole: 'N',
+          lastInteraction: null, // { testPole, result: 'repel'|'attract' }
+          testedLeft: false,
+          guessedPole: null,
+          solved: false
+        },
+        3: {
+          roverPos: 0, // 0, 1, 2
+          magnetOn: false,
+          collectedNail: false,
+          solved: false
+        }
+      },
+      english: {
+        1: { selectedPlace: null, solved: false },
+        2: { selectedPlace: null, solved: false },
+        3: { chosenIdx: [], solved: false }
+      },
+      // ---- Lesson 2 ----
+      math2: {
+        1: { slices: 0, picked: [], solved: false },
+        2: { guess: null, solved: false },
+        3: { picked: [], solved: false }
+      },
+      science2: {
+        1: { predictions: {}, tested: false, solved: false },
+        2: { picked: [], tested: false, solved: false },
+        3: { choice: null, tested: false, partA: false, solved: false }
+      },
+      english2: {
+        1: { answers: {}, solved: false },
+        2: { answers: {}, solved: false },
+        3: { chosenIdx: [], solved: false }
+      }
+    },
+    learningAnalytics: {
+      conceptMastery: {
+        math_fair_share_remainder: "not_started",
+        science_magnetic_materials: "not_started",
+        english_spatial_prepositions: "not_started",
+        math_fractions_equivalence: "not_started",
+        science_energy_transformation: "not_started",
+        english_contextual_ordering: "not_started"
+      },
+      misconceptionLog: []
+    },
+    tutorChat: {
+      messages: [
+        {
+          sender: "ai",
+          text: "สวัสดีจ้าน้องต้นกล้า! พี่ม่อนพร้อมพาหนูไปทดลองแล้ว เลือกวิชาด้านบนแล้วลองลงมือทำได้เลยนะ ถ้าติดตรงไหนถามพี่ม่อนได้เสมอเลย ✨",
+          hintLevel: 0
+        }
+      ]
+    },
+    apiConfig: {
+      endpoint: "",
+      model: "",
+      apiKey: ""
+    }
+  };
+}
+
+const API_PRESETS = {
+  openai: { endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
+  gemini: { endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-3.5-flash-lite' }
+};
+
+// LLM mode needs both an endpoint and a key; otherwise the offline Socratic engine is used.
+function isLlmMode() {
+  const c = appState.apiConfig;
+  return !!(c && c.apiKey && c.apiKey.trim().length > 5 && c.endpoint && c.endpoint.trim());
+}
+
+// Bring a saved (possibly v1, single-lesson) state up to the current shape without losing progress.
+function fillDefaults(target, defaults) {
+  Object.keys(defaults).forEach(k => {
+    const d = defaults[k];
+    if (target[k] === undefined || target[k] === null) target[k] = JSON.parse(JSON.stringify(d));
+    else if (d && typeof d === 'object' && !Array.isArray(d) && typeof target[k] === 'object') fillDefaults(target[k], d);
+  });
+}
+
+function migrateState(saved) {
+  saved.sessionState = saved.sessionState || {};
+  const steps = saved.sessionState.steps = saved.sessionState.steps || {};
+  ['math', 'science', 'english'].forEach(sub => {
+    // v1 stored a single number per subject (lesson 1 only)
+    if (typeof steps[sub] === 'number') steps[sub] = { 1: steps[sub], 2: 1 };
+  });
+  fillDefaults(saved, createInitialState());
+  return saved;
+}
+
+let appState = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      const en3 = saved?.stageState?.english?.[3];
+      if (en3 && !Array.isArray(en3.chosenIdx)) { en3.chosenIdx = []; delete en3.chosenBlocks; }
+      migrateState(saved);
+      if (saved.apiConfig && /deepseek/i.test(saved.apiConfig.endpoint || '') && !saved.apiConfig.apiKey) {
+        saved.apiConfig = { endpoint: '', model: '', apiKey: '' };
+      }
+      return saved;
+    }
+  } catch (e) {}
+  return createInitialState();
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {}
+  document.getElementById('stars-count').textContent = appState.studentProfile.starsEarned;
+}
+
+/* ============================================================================
+   2. GENTLE AUDIO & SPEECH HELPERS
+============================================================================ */
+let audioCtx = null;
+function playTone(type) {
+  if (!appState.sessionState.soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    if (type === 'click') {
+      osc.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now); osc.stop(now + 0.08);
+    } else if (type === 'success') {
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.1);
+      osc.frequency.setValueAtTime(783.99, now + 0.2);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.start(now); osc.stop(now + 0.4);
+    } else if (type === 'nudge') {
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.setValueAtTime(300, now + 0.12);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.25);
+    }
+  } catch (e) {}
+}
+
+function toggleSound() {
+  appState.sessionState.soundEnabled = !appState.sessionState.soundEnabled;
+  document.getElementById('sound-btn').textContent = appState.sessionState.soundEnabled ? '🔊' : '🔇';
+  saveState();
+}
+
+function speakEnglish(text) {
+  if (!('speechSynthesis' in window)) {
+    addTutorMessage('ai', `ข้อความเสียง: "${text}" (เบราว์เซอร์นี้ไม่รองรับเสียงอ่านอัตโนมัติ)`);
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'en-US';
+  utter.rate = 0.85; // Clear and slightly slower for Grade 3
+  window.speechSynthesis.speak(utter);
+}
+
+/* ============================================================================
+   3. SOCRATIC AI TUTOR ENGINE (Dual-Mode: Smart Rule Fallback + LLM API)
+============================================================================ */
+const SOCRATIC_RULES = {
+  division_unequal_groups: [
+    "อ๊ะ! ลองมองกล่องขนมทุกใบดูสิ จำนวนคุกกี้ในแต่ละกล่องเท่ากันเป๊ะหรือยังนะ? 🤔",
+    "สมมติว่ากล่องพวกนี้คือเพื่อนที่มารอกินขนม ถ้าบางคนได้เยอะกว่าเพื่อน เพื่อนคนที่ได้น้อยจะเสียใจไหมนะ? ลองแบ่งให้เท่ากันทุกกล่องดูสิ! 🍪",
+    "มาทำทีละก้าวกับพี่ม่อนนะ ลองกดปุ่ม '-' เอาคุกกี้จากกล่องที่มีเยอะสุดออกมาก่อน แล้วเติมให้กล่องที่มีน้อยกว่า จนทุกกล่องมีเลขเท่ากันเลย!"
+  ],
+  division_not_all_shared: [
+    "ยังมีคุกกี้อยู่บนถาดตั้งหลายชิ้นแน่ะ! ลองดูสิว่าเรายังหยิบใส่กล่องเพิ่มให้เท่าๆ กันได้อีกไหม? 👀",
+    "การหารคือการแบ่งจนกว่าจะแบ่งให้ทุกคนเท่ากันไม่ไหวแล้วนะ ตอนนี้บนถาดมีคุกกี้พอแจกให้ทุกกล่องเพิ่มอีกไหมเอ่ย?",
+    "ลองหยิบคุกกี้จากถาดใส่เพิ่มทีละ 1 ชิ้นให้ครบทุกกล่องดูสิ! 🍪"
+  ],
+  remainder_larger_than_divisor: [
+    "เอ๊ะ! เหลือคุกกี้บนถาดเยอะกว่าจำนวนกล่องเลยนะ! ลองนับบนถาดเทียบกับจำนวนกล่องดูสิ 🤔",
+    "มีกล่องอยู่ 4 ใบ ถ้าบนถาดเหลือตั้ง 4 ชิ้นขึ้นไป แปลว่าเรายังแจกเพิ่มให้ทุกกล่องได้อีกกล่องละ 1 ชิ้นใช่ไหมล่ะ?",
+    "มาแบ่งต่อกันเถอะ! กดปุ่ม '+' ให้ทุกกล่องเพิ่มอีกกล่องละ 1 ชิ้น จนกว่าคุกกี้บนถาดจะเหลือน้อยกว่าจำนวนกล่องนะ 💡"
+  ],
+  division_why_remainder: [
+    "ลองดูคุกกี้ 2 ชิ้นที่เหลือบนถาด กับกล่องที่มีตั้ง 4 ใบสิ ทำไมเราถึงแบ่งใส่กล่องให้เท่ากันไม่ได้แล้วนะ?",
+    "ถ้าเรามีคุกกี้ 2 ชิ้น แต่มีเพื่อน 4 คน เราจะแจกให้เพื่อนทุกคนได้คนละ 1 ชิ้นพอไหม? นั่นแหละเหตุผลของ 'เศษ' เลย!"
+  ],
+  all_metals_magnetic: [
+    "เอ๊ะ! ดูผลการทดลองสิ กระป๋องน้ำอัดลมกับเหรียญทองแดงมันก็เป็นโลหะมันวาวนะ แต่ทำไมแม่เหล็กถึงไม่ดูดล่ะ? 🤔",
+    "ลองสังเกตของที่แม่เหล็กดูดติด (ตะปู กับ คลิปหนีบกระดาษ) เทียบกับกระป๋องน้ำอัดลมดูสิ ทั้งสองอย่างทำจากโลหะชนิดเดียวกันไหมนะ?",
+    "ความลับคือ: แม่เหล็กไม่ได้ดูดโลหะทุกชนิดจ้า! มันดูดเฉพาะโลหะที่เป็น 'สารแม่เหล็ก' อย่างเหล็กเท่านั้น กระป๋องอลูมิเนียมกับทองแดงเลยไม่ดูดนะ 💡"
+  ],
+  like_poles_attract_confusion: [
+    "ลองสังเกตสิ่งที่เกิดขึ้นตอนจ่อแม่เหล็กเมื่อกี้สิ! แท่งปริศนามัน 'วิ่งหนี (ผลัก)' หรือ 'วิ่งเข้ามาติด (ดูด)' นะ? 👀",
+    "จำง่ายๆ เหมือนนิสัยแม่เหล็ก: ขั้วที่ 'เหมือนกัน' จะไม่ถูกกัน (ผลักกันหนี) ส่วนขั้วที่ 'ต่างกัน' จะชอบเข้าหากัน (ดูดติด) แล้วเมื่อกี้หนูเอาขั้วไหนไปจ่อแล้วมันผลักล่ะ?",
+    "มาเช็กทีละขั้นนะ: เมื่อกี้หนูเอาขั้วที่เลือกไปจ่อแล้วมันผลักออก แสดงว่าด้านซ้ายของกล่องดำต้องเป็นขั้ว 'เดียวกัน' กับขั้วที่หนูเอาไปจ่อจ้า! 💡"
+  ],
+  confuse_opposite_next_to: [
+    "ลองดูถนนที่คั่นกลางระหว่างตึก 2 ฝั่งบนแผนที่สิ! ตึกที่หนูเลือกอยู่ฝั่งเดียวกันหรือคนละฝั่งถนนกับ Bakery นะ? 🛣️",
+    "คำว่า 'opposite' เหมือนเรายืนอยู่คนละฝั่งถนนแล้วหันหน้ามองกันข้ามถนนเลย! ส่วน 'next to' คืออยู่ติดกันบนทางเท้าเดียวกัน ลองมองข้ามถนนจาก Bakery ไปฝั่งตรงข้ามดูสิ!",
+    "ชี้เป้าให้แคบลงนะ: Bakery อยู่แถวล่างซ้าย ลองมองข้ามถนนตรงขึ้นไปที่แถวบนซ้ายดูสิว่าเจอตึกอะไร? 👀"
+  ],
+  misunderstand_between: [
+    "ลองสังเกตตำแหน่งของ School กับ Library บนแผนที่สิ ตึกที่หนูเลือกมันอยู่ 'ตรงกลางคั่นระหว่าง' สองตึกนั้นหรือเปล่านะ? 🤔",
+    "คำว่า 'between' เหมือนไส้แซนด์วิชที่อยู่ตรงกลางระหว่างขนมปัง 2 แผ่น! ถ้า School กับ Library คือขนมปัง ตึกไหนที่เป็นไส้ตรงกลางนะ?",
+    "มองแถวบนให้ดีๆ มี School อยู่ซ้ายสุด และ Library อยู่ขวาสุด ตึกที่อยู่คั่นกลางระหว่างสองอันนี้คือคำตอบเลย! 🌳"
+  ],
+  english_sentence_order: [
+    "ลองอ่านประโยคที่หนูต่อไว้เบาๆ ดูสิ ว่าคำไหนควรขึ้นต้นบอก 'สิ่งที่จะตามหา' และคำเชื่อมสถานที่ตรงกับภาพไหม? 👀",
+    "สังเกตตำแหน่งลูกหมากับโรงพยาบาล (Hospital) ในภาพนะ ทั้งคู่อยู่บนทางเท้าฝั่งเดียวกันติดกันเลย คำว่า 'อยู่ติดกัน' ใช้คำไหนระหว่าง next to กับ opposite?",
+    "เรียงโครงสร้างแบบนี้จ้า: [ใคร] + [is] + [คำบอกตำแหน่ง] + [สถานที่อ้างอิง] ลองจัดใหม่ดูนะ! 💡"
+  ],
+  vocab_context_gap: [
+    "ตึกที่หนูเลือกอยู่ฝั่งตรงข้ามถนนกับ Bakery ถูกแล้ว! แต่ 'opposite' คือตรงข้ามกันพอดีเป๊ะ ลองดูว่า Bakery อยู่ซ้าย กลาง หรือขวา แล้วตึกฝั่งโน้นที่อยู่ตำแหน่งเดียวกันคืออะไรนะ? 👀",
+    "ลองลากเส้นตรงจาก Bakery ข้ามถนนขึ้นไปเลย เส้นนั้นชนตึกไหนพอดี? 🛣️",
+    "Bakery อยู่ซ้ายสุดของแถวล่าง ดังนั้นตึกที่อยู่ซ้ายสุดของแถวบนคือคำตอบจ้า 💡"
+  ],
+  fraction_denominator_confusion: [
+    "ลองมองเลข 2 ตัวในเศษส่วนดูสิ ตัวล่างบอกว่า 'ถาดถูกหั่นเป็นกี่ชิ้นเท่าๆ กัน' ส่วนตัวบนบอกว่า 'เราหยิบมากี่ชิ้น' ตรงกับออเดอร์ไหมนะ? 🍕",
+    "ออเดอร์ 3/4 เหมือนเพื่อน 4 คนแบ่งพิซซ่า แล้วเราได้ส่วนของ 3 คน ลองนับชิ้นที่หั่นกับชิ้นที่หยิบอีกครั้งนะ 🤔",
+    "มาทำทีละก้าว: 1) กดปุ่มหั่นให้เป็น 4 ชิ้น (ตัวล่างคือ 4) 2) คลิกหยิบ 3 ชิ้น (ตัวบนคือ 3) 3) ดูสมการให้เป็น 3/4 แล้วกดตรวจ 💡"
+  ],
+  larger_denominator_larger_piece: [
+    "ลองจินตนาการว่าพิซซ่าทั้งสองถาดขนาดเท่ากัน ถาดไหนถูกหั่นเป็นชิ้นเยอะกว่ากัน แล้วชิ้นแต่ละชิ้นจะเป็นยังไงนะ? 🍕",
+    "เหมือนแบ่งขนมให้เพื่อน ถ้าเพื่อนมา 6 คน ทุกคนจะได้ชิ้นเล็กกว่าตอนมีเพื่อน 3 คนใช่ไหม? แล้วเลข 6 กับ 3 บอกอะไรเรื่องขนาดชิ้นนะ?",
+    "ดูภาพเทียบกันเลย: ชิ้นสีส้มของถาด A กว้างกว่าหรือแคบกว่าชิ้นสีส้มของถาด B? ยิ่งหั่นหลายชิ้น ชิ้นยิ่งเล็กลงจ้า 💡"
+  ],
+  equivalent_fraction_mismatch: [
+    "ลองเทียบสองถาดดูสิ ส่วนที่ระบายสีของถาดขวากับถาดซ้ายมีขนาดรวมเท่ากันหรือยังนะ? 👀",
+    "ถาดซ้ายกินไปครึ่งถาดพอดี ถาดขวาหั่น 4 ชิ้น ครึ่งถาดควรเป็นกี่ชิ้นจาก 4 ชิ้นนะ? 🤔",
+    "ครึ่งหนึ่งของ 4 คือ 2 ลองระบายให้ครบ 2 ชิ้น แล้วดูสมการว่า 1/2 = 2/4 หรือยัง 💡"
+  ],
+  heat_vs_wind_confusion: [
+    "ลองสังเกตภาพตอนเสียบปลั๊กดูสิ อะไรหมุน อะไรร้อน อะไรสว่าง แต่ละอย่างตรงกับพลังงานชนิดไหนนะ? 👀",
+    "นึกถึงตอนอยู่หน้าพัดลมกับตอนจับเตารีด อันไหนรู้สึกเป็นลมพัด (พลังงานกล) อันไหนรู้สึกร้อน (ความร้อน) ลองเทียบดูนะ 🌬️🔥",
+    "ใบพัดที่หมุนคือพลังงานกล ส่วนความร้อนจะทำให้ของอุ่นหรือร้อน ลองกลับไปแก้คำทายให้ตรงกับที่เห็นแล้วกดทดสอบอีกครั้ง 💡"
+  ],
+  energy_single_form_only: [
+    "เครื่องใช้ไฟฟ้าบางอย่างทำได้หลายอย่างพร้อมกันนะ ลองสังเกตว่ามีผลอื่นที่เกิดขึ้นอีกไหม 🤔",
+    "ลองนึกถึงตอนดูทีวี เห็นอะไรบ้าง และได้ยินอะไรบ้าง? ส่วนโจทย์ฝนตกผ้าไม่แห้ง เราต้องการกี่อย่างพร้อมกันนะ? 👂👀",
+    "ตรวจให้ครบทุกอย่างที่เกิดขึ้น: ถ้าเลือกแค่อย่างเดียว ลองเลือกเพิ่มอีกอย่าง หรือหาเครื่องที่ให้ทั้งลมและความร้อนในเครื่องเดียว 💡"
+  ],
+  bulb_only_light_misconception: [
+    "ลองเอามือเข้าใกล้หลอดไฟที่เปิดนานๆ (อย่าจับนะ!) รู้สึกยังไงบ้าง? ความรู้สึกนั้นมาจากไหนนะ? 🤔",
+    "ถ้าหลอดไฟให้แต่แสง มือเราจะไม่อุ่นเลยใช่ไหม? แต่ความจริงมือเรารู้สึกอุ่น แปลว่ามีพลังงานอะไรเกิดขึ้นอีกนะ?",
+    "ไฟฟ้าเปลี่ยนเป็นแสงเป็นหลัก แต่มีความร้อนเกิดขึ้นด้วย ลองดูตัวเลือกที่พูดถึงทั้งแสงและความร้อนนะ 💡"
+  ],
+  confuse_a_an_sound: [
+    "กดปุ่ม 🔊 ฟังชื่ออาหารอีกครั้ง คำนั้นขึ้นต้นด้วยเสียงอะไรนะ? 👂",
+    "an ใช้เมื่อคำขึ้นต้นด้วยเสียงสระ อา เอะ อิ โอะ อุ ส่วนคำอื่นใช้ a ลองฟังเสียงแรกของ apple, egg และ sandwich เทียบกันดูสิ 🍎🥚🥪",
+    "ฟังแค่เสียงแรกนะ ไม่ต้องดูตัวอักษร: apple = 'แอ' (เสียงสระ) egg = 'เอ็' (เสียงสระ) sandwich = 'ซ' (ไม่ใช่สระ) ลองเลือกใหม่เลย 💡"
+  ],
+  use_a_with_uncountable_or_plural: [
+    "ลองนับของในภาพดูสิ ในถาดมีกี่ชิ้น แล้วนับได้ทีละชิ้นไหม? 🍪",
+    "a / an ใช้กับของ 1 ชิ้นที่นับได้ ส่วนนมในแก้วเรานับเป็นชิ้นไม่ได้ และคุกกี้มีหลายชิ้น ต้องใช้คำไหนแทนนะ? 🥛",
+    "ใช้ some กับของที่นับไม่ได้ (milk) และของที่มีมากกว่า 1 ชิ้น (cookies) ส่วน banana 1 ลูกใช้ a ลองเลือกใหม่นะ 💡"
+  ],
+  'café_order_structure': [
+    "ลองกดฟังประโยคที่หนูต่อไว้ ฟังแล้วเหมือนลูกค้าสั่งอาหารสุภาพไหม และตรงกับภาพ 🥪 + 🍊 หรือเปล่า? 👂",
+    "ประโยคสั่งอาหารเริ่มด้วย I'd like แล้วตามด้วยของที่ต้องการ แซนด์วิชมี 1 ชิ้น ส่วนน้ำส้มนับไม่ได้ ต้องใช้คำนำหน้าคนละแบบ แล้วจบด้วยคำสุภาพนะ ☕",
+    "ลองเรียงแบบนี้: [I'd like] + [a/an] + [sandwich] + [and] + [some] + [orange juice,] + [please.] เลือกใช้ a หรือ an ให้ถูกตามเสียงของ sandwich ด้วยนะ 💡"
+  ],
+  general_hint: [
+    "ลองสังเกตสิ่งที่อยู่ตรงหน้าจอทีละส่วนดูนะ พี่ม่อนเอาใจช่วยอยู่!",
+    "ไม่เป็นไรเลยถ้ายังไม่แน่ใจ ลองกดทดลองดูก่อน ผิดก็แค่ลองใหม่ นักวิทยาศาสตร์เก่งๆ ก็ลองผิดลองถูกแบบนี้แหละ! ✨"
+  ]
+};
+
+/* ---- Lesson / step helpers ---- */
+function curLesson(sub = appState.sessionState.activeSubject) {
+  return appState.sessionState.activeLessons[sub] || 1;
+}
+function curStep(sub = appState.sessionState.activeSubject) {
+  return appState.sessionState.steps[sub][curLesson(sub)] || 1;
+}
+// completedSteps key: lesson 1 keeps the original "math_1"; lesson 2 is "math2_1"
+function stepKey(sub, lesson, step) {
+  return lesson === 1 ? `${sub}_${step}` : `${sub}${lesson}_${step}`;
+}
+
+function logMisconception(subject, step, tag, actionDesc) {
+  appState.sessionState.attemptCountInCurrentStep += 1;
+  appState.learningAnalytics.misconceptionLog.push({
+    timestamp: new Date().toISOString(),
+    subject,
+    lesson: curLesson(subject),
+    step,
+    misconceptionTag: tag,
+    studentAction: actionDesc,
+    attemptCount: appState.sessionState.attemptCountInCurrentStep,
+    resolved: false
+  });
+  saveState();
+}
+
+function buildSystemPrompt(subject, tag, actionDesc) {
+  const goalMap2 = {
+    math: "เข้าใจว่าเศษส่วนคือส่วนที่เท่าๆ กันของทั้งหมด (ตัวล่างคือจำนวนชิ้นที่หั่น ตัวบนคือจำนวนชิ้นที่เอา) ตัวหารมากชิ้นยิ่งเล็ก และ 1/2 = 2/4",
+    science: "เข้าใจว่าไฟฟ้าเปลี่ยนเป็นพลังงานรูปอื่นได้ (กล ความร้อน แสง เสียง) เครื่องใช้ไฟฟ้าหนึ่งชิ้นเปลี่ยนได้หลายรูปพร้อมกัน",
+    english: "เข้าใจการใช้ a / an (ดูที่เสียงต้นคำ) และ some (นามนับไม่ได้/พหูพจน์) และต่อประโยคสั่งอาหาร I'd like ... please"
+  };
+  const goalMap = {
+    math: "เข้าใจการหารว่าคือการแบ่งกลุ่มละเท่าๆ กัน และเข้าใจเหตุผลว่าทำไมเศษต้องน้อยกว่าตัวหารเสมอ",
+    science: "เข้าใจว่าแม่เหล็กดูดเฉพาะสารแม่เหล็ก (เช่น เหล็ก) ไม่ใช่โลหะทุกชนิด และขั้วเหมือนกันผลักกัน ขั้วต่างกันดูดกัน",
+    english: "เข้าใจความหมายของ Prepositions (opposite, between, next to) จากความสัมพันธ์เชิงพื้นที่บนแผนที่จริง"
+  };
+  return `คุณคือ "พี่ม่อน (P'Mon)" ติวเตอร์ AI ผู้ใจดีสำหรับนักเรียน ป.3 (อายุ 9 ขวบ)
+- วิชา: ${subject}
+- เป้าหมายความเข้าใจ: ${(curLesson(subject) === 2 ? goalMap2 : goalMap)[subject]}
+- สิ่งที่น้องเพิ่งทำ: ${actionDesc}
+- จุดที่อาจเข้าใจคลาดเคลื่อน: ${tag}
+- จำนวนครั้งที่ลองในด่านนี้: ${appState.sessionState.attemptCountInCurrentStep}
+
+กติกาเหล็ก:
+1. ห้ามเฉลยคำตอบสุดท้ายโดยตรงในรอบที่ 1 และ 2 เด็ดขาด
+2. ใช้ภาษาไทยที่เด็ก 9 ขวบอ่านเข้าใจทันที สั้นๆ ไม่เกิน 2-3 ประโยค อบอุ่น มีอีโมจิน่ารัก
+3. ไต่ระดับคำใบ้: รอบ 1 ชวนสังเกตบนหน้าจอ, รอบ 2 เปรียบเทียบชีวิตจริง, รอบ 3+ พาทำทีละก้าวเล็กๆ`;
+}
+
+async function triggerSocraticHint(tag, actionDesc, forceRuleLevel = null) {
+  const sub = appState.sessionState.activeSubject;
+  const attempt = forceRuleLevel || Math.max(1, appState.sessionState.attemptCountInCurrentStep);
+
+  // Check if API Key is configured
+  if (isLlmMode()) {
+    addTutorMessage('ai', 'พี่ม่อนกำลังคิดคำแนะนำให้อยู่น้า... 🤔', attempt, true);
+    try {
+      const res = await fetch(appState.apiConfig.endpoint.trim(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${appState.apiConfig.apiKey.trim()}`
+        },
+        body: JSON.stringify({
+          model: appState.apiConfig.model || 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: buildSystemPrompt(sub, tag, actionDesc) },
+            { role: 'user', content: `น้องเพิ่งทำ: ${actionDesc} (tag: ${tag}) ช่วยถามนำแบบ Socratic ทีค่ะ` }
+          ],
+          temperature: 0.7,
+          max_tokens: 180
+        })
+      });
+      const data = await res.json();
+      const reply = data?.choices?.[0]?.message?.content;
+      replaceLastPendingTutorMessage(reply || getLocalSocraticText(tag, attempt));
+      return;
+    } catch (err) {
+      replaceLastPendingTutorMessage(getLocalSocraticText(tag, attempt));
+      return;
+    }
+  }
+
+  // Fallback Smart Rule-Based Socratic Engine
+  addTutorMessage('ai', getLocalSocraticText(tag, attempt), attempt);
+}
+
+function getLocalSocraticText(tag, attempt) {
+  const list = SOCRATIC_RULES[tag] || SOCRATIC_RULES.general_hint;
+  const idx = Math.min(attempt - 1, list.length - 1);
+  return list[Math.max(0, idx)];
+}
+
+function addTutorMessage(sender, text, hintLevel = 0, isPending = false) {
+  appState.tutorChat.messages.push({ sender, text, hintLevel, isPending });
+  if (appState.tutorChat.messages.length > 30) appState.tutorChat.messages.shift();
+  saveState();
+  renderTutorChat();
+}
+
+function replaceLastPendingTutorMessage(newText) {
+  const msgs = appState.tutorChat.messages;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].isPending) {
+      msgs[i].text = newText;
+      msgs[i].isPending = false;
+      break;
+    }
+  }
+  saveState();
+  renderTutorChat();
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function renderTutorChat() {
+  const feed = document.getElementById('tutor-chat-feed');
+  feed.innerHTML = appState.tutorChat.messages.map(m => {
+    if (m.sender === 'ai') {
+      return `
+        <div class="flex items-start gap-2 pop-in">
+          <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm shrink-0 mt-1">🤖</div>
+          <div class="bg-white border-2 border-indigo-100 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-sm sm:text-base text-slate-700 shadow-xs max-w-[88%]">
+            ${escapeHtml(m.text)}
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="flex justify-end pop-in">
+        <div class="bg-indigo-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2 text-sm sm:text-base max-w-[85%]">
+          ${escapeHtml(m.text)}
+        </div>
+      </div>`;
+  }).join('');
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function handleChatSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById('chat-input');
+  const txt = input.value.trim();
+  if (!txt) return;
+  input.value = '';
+  sendStudentMessage(txt);
+}
+
+async function sendStudentMessage(txt) {
+  playTone('click');
+  addTutorMessage('student', txt);
+
+  // If LLM mode is configured, respond conversationally with Socratic prompt
+  if (isLlmMode()) {
+    await triggerSocraticHint('student_chat', `น้องพิมพ์บอกว่า: "${txt}"`);
+    return;
+  }
+
+  // Smart Local Intent Reply
+  const sub = appState.sessionState.activeSubject;
+  const step = curStep(sub);
+  let reply = "";
+  if (txt.includes("เข้าใจแล้ว") || txt.includes("อ๋อ")) {
+    reply = "เยี่ยมไปเลย! ถ้าเข้าใจแล้วลองลงมือปรับคำตอบบนหน้าจอแล้วกดตรวจดูสิ พี่ม่อนรอลุ้นอยู่ 🎉";
+  } else if (txt.includes("งง") || txt.includes("ไม่แน่ใจ") || txt.includes("ไม่รู้")) {
+    requestManualHint(true);
+    return;
+  } else {
+    reply = "ขอบคุณที่เล่าให้พี่ม่อนฟังนะ! ลองนำไอเดียของหนูไปทดลองกดเล่นในช่องตรงกลางดูเลย แล้วสังเกตว่าผลออกมาเป็นยังไง ✨";
+  }
+  setTimeout(() => addTutorMessage('ai', reply), 250);
+}
+
+function requestManualHint(skipUserEcho = false) {
+  playTone('click');
+  if (!skipUserEcho) addTutorMessage('student', 'ขอคำใบ้หน่อยค่ะ/ครับ 💡');
+  appState.sessionState.attemptCountInCurrentStep += 1;
+  const sub = appState.sessionState.activeSubject;
+  const step = curStep(sub);
+  const lesson = curLesson(sub);
+
+  let tag = 'general_hint';
+  if (lesson === 2) { triggerSocraticHint(getLesson2HintTag(sub, step), 'นักเรียนกดปุ่มขอคำใบ้'); return; }
+  if (sub === 'math') {
+    const st = appState.stageState.math[step];
+    const sum = st.boxes.reduce((a, b) => a + b, 0);
+    const rem = st.total - sum;
+    if (new Set(st.boxes).size > 1) tag = 'division_unequal_groups';
+    else if (rem >= st.boxes.length) tag = 'remainder_larger_than_divisor';
+    else if (step === 2 && st.solved && !st.reflectionOk) tag = 'division_why_remainder';
+    else tag = 'division_not_all_shared';
+  } else if (sub === 'science') {
+    if (step === 1) tag = 'all_metals_magnetic';
+    else if (step === 2) tag = 'like_poles_attract_confusion';
+  } else if (sub === 'english') {
+    if (step === 1) tag = 'confuse_opposite_next_to';
+    else if (step === 2) tag = 'misunderstand_between';
+    else tag = 'english_sentence_order';
+  }
+  triggerSocraticHint(tag, 'นักเรียนกดปุ่มขอคำใบ้');
+}
+
+/* ============================================================================
+   4. NAVIGATION & STAGE CONTROLLER
+============================================================================ */
+function switchSubject(sub) {
+  playTone('click');
+  appState.sessionState.activeSubject = sub;
+  appState.sessionState.attemptCountInCurrentStep = 0;
+  saveState();
+  renderAll();
+}
+
+function goToStep(stepNum) {
+  playTone('click');
+  const sub = appState.sessionState.activeSubject;
+  appState.sessionState.steps[sub][curLesson(sub)] = stepNum;
+  appState.sessionState.attemptCountInCurrentStep = 0;
+  saveState();
+  renderAll();
+}
+
+function switchLesson(sub, lesson) {
+  playTone('click');
+  appState.sessionState.activeSubject = sub;
+  appState.sessionState.activeLessons[sub] = lesson;
+  appState.sessionState.attemptCountInCurrentStep = 0;
+  saveState();
+  renderAll();
+}
+
+function goNextStep() {
+  const sub = appState.sessionState.activeSubject;
+  const cur = curStep(sub);
+  if (cur < 3) {
+    goToStep(cur + 1);
+  } else if (curLesson(sub) === 1) {
+    addTutorMessage('ai', `เก่งมาก! จบบทที่ 1 วิชา${getSubjectLabel(sub)}แล้ว ไปลุยบทที่ 2 กันต่อเลย 🚀`);
+    switchLesson(sub, 2);
+  } else {
+    // Rotate to next uncompleted subject or celebrate
+    const nextSub = sub === 'math' ? 'science' : sub === 'science' ? 'english' : 'math';
+    addTutorMessage('ai', `สุดยอดมาก! หนูพิชิตวิชา${getSubjectLabel(sub)}ครบทุกด่านแล้ว ลองไปลุยวิชาอื่นต่อกันไหม? 🌟`);
+    switchSubject(nextSub);
+  }
+}
+
+function getSubjectLabel(sub) {
+  return sub === 'math' ? 'คณิตศาสตร์' : sub === 'science' ? 'วิทยาศาสตร์' : 'ภาษาอังกฤษ';
+}
+
+function completeCurrentStep(insightText) {
+  playTone('success');
+  const sub = appState.sessionState.activeSubject;
+  const step = curStep(sub);
+  const lesson = curLesson(sub);
+  const key = stepKey(sub, lesson, step);
+
+  if (!appState.studentProfile.completedSteps.includes(key)) {
+    appState.studentProfile.completedSteps.push(key);
+    appState.studentProfile.starsEarned += 1;
+  }
+
+  // Mark any misconceptions for this step as resolved
+  appState.learningAnalytics.misconceptionLog.forEach(log => {
+    if (log.subject === sub && (log.lesson || 1) === lesson && log.step === step) log.resolved = true;
+  });
+
+  // Update concept mastery
+  const cm = appState.learningAnalytics.conceptMastery;
+  if (lesson === 1) {
+    if (sub === 'math' && step >= 2) cm.math_fair_share_remainder = 'mastered';
+    if (sub === 'science' && step >= 2) cm.science_magnetic_materials = 'mastered';
+    if (sub === 'english' && step >= 2) cm.english_spatial_prepositions = 'mastered';
+  } else if (step >= 3) {
+    if (sub === 'math') cm.math_fractions_equivalence = 'mastered';
+    if (sub === 'science') cm.science_energy_transformation = 'mastered';
+    if (sub === 'english') cm.english_contextual_ordering = 'mastered';
+  }
+
+  saveState();
+  document.getElementById('insight-text').textContent = insightText;
+  const banner = document.getElementById('insight-banner');
+  banner.classList.remove('hidden');
+  document.getElementById('next-step-btn').textContent =
+    step < 3 ? 'ไปด่านต่อไป ➜' : (lesson === 1 ? 'ไปบทที่ 2 ➜' : 'เปลี่ยนวิชาอื่น ➜');
+  renderStepDots();
+}
+
+function renderAll() {
+  const sub = appState.sessionState.activeSubject;
+
+  // Style Subject Tabs
+  document.querySelectorAll('.sub-tab').forEach(btn => {
+    const s = btn.dataset.sub;
+    const isActive = s === sub;
+    btn.className = 'sub-tab touch-btn px-4 py-2 rounded-2xl font-semibold text-base border-2 flex items-center gap-2 transition-colors ';
+    if (isActive) {
+      if (s === 'math') btn.className += 'bg-blue-600 text-white border-blue-600 shadow-sm';
+      if (s === 'science') btn.className += 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
+      if (s === 'english') btn.className += 'bg-amber-500 text-white border-amber-500 shadow-sm';
+    } else {
+      btn.className += 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+    }
+  });
+
+  document.getElementById('stars-count').textContent = appState.studentProfile.starsEarned;
+  document.getElementById('tutor-mode-label').textContent =
+    isLlmMode()
+      ? `โหมด: LLM API (${appState.apiConfig.model || 'default'})`
+      : 'โหมด: Smart Socratic Engine (ออฟไลน์)';
+
+  document.getElementById('insight-banner').classList.add('hidden');
+  renderStepDots();
+
+  renderLessonSwitcher();
+  const lesson = curLesson(sub);
+  if (sub === 'math') (lesson === 1 ? renderMathStage : renderMath2Stage)();
+  else if (sub === 'science') (lesson === 1 ? renderScienceStage : renderScience2Stage)();
+  else (lesson === 1 ? renderEnglishStage : renderEnglish2Stage)();
+
+  renderTutorChat();
+}
+
+function renderStepDots() {
+  const sub = appState.sessionState.activeSubject;
+  const cur = curStep(sub);
+  const lesson = curLesson(sub);
+  const container = document.getElementById('step-dots');
+  container.innerHTML = [1, 2, 3].map(n => {
+    const done = appState.studentProfile.completedSteps.includes(stepKey(sub, lesson, n));
+    const active = cur === n;
+    let cls = 'w-9 h-9 rounded-full font-bold text-sm flex items-center justify-center border-2 transition-all cursor-pointer ';
+    if (active) cls += 'bg-indigo-600 text-white border-indigo-600 scale-110 shadow-sm';
+    else if (done) cls += 'bg-emerald-100 text-emerald-700 border-emerald-400';
+    else cls += 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200';
+    return `<button onclick="goToStep(${n})" aria-label="ด่านที่ ${n}" class="${cls}" title="ด่าน ${n}">${done && !active ? '✓' : n}</button>`;
+  }).join('');
+}
+
+/* ============================================================================
+   5. SUBJECT 1: MATH (FAIR-SHARE BAKERY)
+============================================================================ */
+function cookieSVG(size = 28) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" class="inline-block drop-shadow-xs">
+    <circle cx="18" cy="18" r="15" fill="#D97706" stroke="#92400E" stroke-width="2"/>
+    <circle cx="13" cy="13" r="2.2" fill="#451A03"/>
+    <circle cx="22" cy="12" r="2" fill="#451A03"/>
+    <circle cx="19" cy="21" r="2.4" fill="#451A03"/>
+    <circle cx="12" cy="23" r="1.8" fill="#451A03"/>
+    <circle cx="25" cy="22" r="2" fill="#451A03"/>
+  </svg>`;
+}
+
+function renderMathStage() {
+  const step = curStep('math');
+  const st = appState.stageState.math[step];
+  const badge = document.getElementById('stage-badge');
+  badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full mb-1 bg-blue-100 text-blue-700';
+  badge.textContent = 'คณิตศาสตร์ ป.3 • การหารและเศษ';
+
+  const titles = {
+    1: 'ด่าน 1: ความหมายของการหารเท่าๆ กัน (12 ÷ 3)',
+    2: 'ด่าน 2: เมื่อขนมแบ่งไม่ลงตัว (14 ÷ 4)',
+    3: 'ด่าน 3: จับผิดน้องหมี! (15 ÷ 4)'
+  };
+  const scenarios = {
+    1: '🍪 <strong>สถานการณ์:</strong> มีคุกกี้ <strong>12 ชิ้น</strong> ต้องการแบ่งใส่ <strong>3 กล่อง</strong> ให้เพื่อน 3 คนได้เท่ากันเป๊ะ! ลองกดปุ่ม <code>+</code> ใส่คุกกี้ลงกล่องดูสิ',
+    2: '🎂 <strong>สถานการณ์:</strong> วันเกิดเพื่อนมีคุกกี้ <strong>14 ชิ้น</strong> แบ่งใส่ <strong>4 กล่อง</strong> ให้เท่ากันมากที่สุดเท่าที่จะทำได้ จะได้กล่องละกี่ชิ้น และเหลือเศษบนถาดกี่ชิ้น?',
+    3: '🧸 <strong>สถานการณ์จับผิด:</strong> น้องหมีบอกว่า <em>"15 ÷ 4 ได้กล่องละ 2 ชิ้น เหลือเศษ 7 ชิ้น!"</em> เอ๊ะ... ทำไมเหลือบนถาดตั้ง 7 ชิ้นล่ะ? ลองช่วยน้องหมีแบ่งต่อให้ถูกต้องสิ!'
+  };
+  document.getElementById('stage-title').textContent = titles[step];
+  document.getElementById('stage-scenario').innerHTML = scenarios[step];
+
+  const sumInBoxes = st.boxes.reduce((a, b) => a + b, 0);
+  const remaining = st.total - sumInBoxes;
+  const divisor = st.boxes.length;
+  const allEqual = new Set(st.boxes).size === 1;
+  const eqQuotient = allEqual ? st.boxes[0] : '?';
+
+  let stageHTML = `
+    <!-- Tray -->
+    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="font-bold text-amber-900">🍽️ ถาดคุกกี้ (เหลืออยู่: <span class="text-xl text-amber-700">${remaining}</span> ชิ้น)</span>
+        <span class="text-sm text-amber-700">ทั้งหมด ${st.total} ชิ้น</span>
+      </div>
+      <div class="flex flex-wrap gap-2 min-h-[42px] items-center">
+        ${remaining > 0 ? Array(remaining).fill(0).map(() => cookieSVG(32)).join('') : '<span class="text-amber-600 text-sm italic">หมดถาดแล้ว!</span>'}
+      </div>
+    </div>
+
+    <!-- Live Equation Sync -->
+    <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 text-center">
+      <span class="text-sm text-blue-700 font-semibold block mb-1">สมการมีชีวิต (เปลี่ยนตามสิ่งที่หนูจัดจริง!)</span>
+      <div class="text-2xl sm:text-3xl font-bold text-blue-900 tracking-wide">
+        ${st.total} ÷ ${divisor} =
+        <span class="inline-block px-3 py-0.5 rounded-xl ${allEqual && st.boxes[0] > 0 ? 'bg-white border-2 border-blue-400 text-blue-700' : 'bg-amber-100 text-amber-700'}">${eqQuotient}</span>
+        ${remaining > 0 || step >= 2 ? `<span class="text-lg font-semibold text-slate-600 ml-2">เหลือเศษ <span class="px-2.5 py-0.5 rounded-xl bg-white border-2 border-amber-300 text-amber-700">${remaining}</span></span>` : ''}
+      </div>
+      ${!allEqual ? '<p class="text-xs text-amber-700 mt-1 font-medium">⚠️ ตอนนี้แต่ละกล่องยังได้ไม่เท่ากัน สมการเลยยังหาคำตอบไม่ได้นะ</p>' : ''}
+    </div>
+
+    <!-- Boxes Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-${divisor} gap-3">
+      ${st.boxes.map((count, idx) => `
+        <div class="bg-white border-2 ${allEqual && count > 0 ? 'border-blue-400' : 'border-slate-200'} rounded-2xl p-3 flex flex-col items-center justify-between gap-2 shadow-xs">
+          <div class="text-sm font-bold text-slate-600">📦 กล่องที่ ${idx + 1}</div>
+          <div class="min-h-[68px] flex flex-wrap gap-1 justify-center items-center content-center">
+            ${count > 0 ? Array(count).fill(0).map(() => cookieSVG(26)).join('') : '<span class="text-slate-300 text-sm">ว่าง</span>'}
+          </div>
+          <div class="flex items-center gap-2 w-full justify-center">
+            <button onclick="adjustMathBox(${idx}, -1)" ${count <= 0 ? 'disabled' : ''} class="touch-btn w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-bold text-xl text-slate-700">−</button>
+            <span class="font-bold text-xl w-8 text-center text-slate-800">${count}</span>
+            <button onclick="adjustMathBox(${idx}, 1)" ${remaining <= 0 ? 'disabled' : ''} class="touch-btn w-12 h-12 rounded-xl bg-blue-100 hover:bg-blue-200 disabled:opacity-40 font-bold text-xl text-blue-700">+</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  // Reflection question for Step 2 after cookies are correctly placed
+  if (step === 2 && st.solved && !st.reflectionOk) {
+    stageHTML += `
+      <div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+        <p class="font-bold text-indigo-900">🧠 คำถามชวนคิดก่อนผ่านด่าน:</p>
+        <p class="text-indigo-800">แบ่งใส่กล่องละ 3 ชิ้นแล้ว เหลือเศษ 2 ชิ้นบนถาด ทำไมเราถึงไม่แบ่ง 2 ชิ้นนี้ใส่กล่องเพิ่มอีกล่ะ?</p>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <button onclick="answerMathReflection(true)" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold text-slate-700">
+            ก) เพราะ 2 ชิ้น น้อยกว่า 4 กล่อง จึงแบ่งให้เท่ากันทุกกล่องไม่ได้แล้ว
+          </button>
+          <button onclick="answerMathReflection(false)" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold text-slate-700">
+            ข) เพราะกล่องขนมเต็มแล้ว ใส่เพิ่มไม่ได้
+          </button>
+        </div>
+      </div>
+    `;
+  } else {
+    stageHTML += `
+      <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
+        <button onclick="resetMathStep()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ จัดใหม่</button>
+        <button onclick="checkMathStep()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button>
+      </div>
+    `;
+  }
+
+  document.getElementById('interactive-stage').innerHTML = stageHTML;
+
+  if ((step === 1 || step === 3) && st.solved) {
+    const msg = step === 1
+      ? 'การหาร 12 ÷ 3 = 4 หมายถึง แบ่ง 12 ชิ้น ออกเป็น 3 กลุ่มเท่าๆ กัน ได้กลุ่มละ 4 ชิ้นพอดี!'
+      : 'เก่งมาก! กฎเหล็กของการหารคือ "เศษต้องน้อยกว่าตัวหารเสมอ" ถ้าเศษยังมากกว่าหรือเท่ากับ 4 แปลว่าเรายังแจกเพิ่มได้อีก!';
+    completeCurrentStep(msg);
+  } else if (step === 2 && st.solved && st.reflectionOk) {
+    completeCurrentStep('ยอดเยี่ยม! 14 ÷ 4 = 3 เศษ 2 เพราะแจกให้ 4 กล่องเท่าๆ กันได้มากสุดกล่องละ 3 ชิ้น เหลืออีก 2 ชิ้นซึ่งน้อยกว่า 4 จึงแบ่งเท่าๆ กันต่อไม่ได้แล้ว');
+  }
+}
+
+function adjustMathBox(idx, delta) {
+  playTone('click');
+  const step = curStep('math');
+  const st = appState.stageState.math[step];
+  const sum = st.boxes.reduce((a, b) => a + b, 0);
+  const rem = st.total - sum;
+
+  if (delta > 0 && rem > 0) st.boxes[idx] += 1;
+  if (delta < 0 && st.boxes[idx] > 0) st.boxes[idx] -= 1;
+  st.solved = false;
+  saveState();
+  renderMathStage();
+}
+
+function resetMathStep() {
+  playTone('click');
+  const step = curStep('math');
+  if (step === 1) appState.stageState.math[1] = { total: 12, boxes: [0, 0, 0], solved: false, reflectionOk: false };
+  if (step === 2) appState.stageState.math[2] = { total: 14, boxes: [0, 0, 0, 0], solved: false, reflectionOk: false };
+  if (step === 3) appState.stageState.math[3] = { total: 15, boxes: [2, 2, 2, 2], solved: false, reflectionOk: false };
+  saveState();
+  renderMathStage();
+}
+
+function checkMathStep() {
+  const step = curStep('math');
+  const st = appState.stageState.math[step];
+  const divisor = st.boxes.length;
+  const sum = st.boxes.reduce((a, b) => a + b, 0);
+  const rem = st.total - sum;
+  const allEqual = new Set(st.boxes).size === 1;
+
+  if (!allEqual) {
+    playTone('nudge');
+    logMisconception('math', step, 'division_unequal_groups', `Boxes: [${st.boxes.join(',')}]`);
+    triggerSocraticHint('division_unequal_groups', `จัดกล่องไม่เท่ากัน: [${st.boxes.join(',')}]`);
+    return;
+  }
+
+  if (rem >= divisor) {
+    playTone('nudge');
+    logMisconception('math', step, 'remainder_larger_than_divisor', `Boxes: [${st.boxes.join(',')}], rem: ${rem}`);
+    triggerSocraticHint('remainder_larger_than_divisor', `ได้กล่องละ ${st.boxes[0]} แต่เหลือเศษ ${rem} ซึ่ง >= ${divisor}`);
+    return;
+  }
+
+  if (st.boxes[0] === 0) {
+    playTone('nudge');
+    logMisconception('math', step, 'division_not_all_shared', 'Boxes still empty');
+    triggerSocraticHint('division_not_all_shared', 'ยังไม่เริ่มแบ่งใส่กล่อง');
+    return;
+  }
+
+  // Correct placement!
+  st.solved = true;
+  saveState();
+  renderMathStage();
+  if (step === 2 && !st.reflectionOk) {
+    playTone('click');
+    addTutorMessage('ai', 'จัดคุกกี้ได้ถูกต้องเป๊ะเลย! ทีนี้ลองตอบคำถามด้านล่างดูสิว่าทำไมถึงเหลือเศษ 2 ชิ้นล่ะ? 🤔');
+  }
+}
+
+function answerMathReflection(isCorrect) {
+  const st = appState.stageState.math[2];
+  if (isCorrect) {
+    st.reflectionOk = true;
+    saveState();
+    renderMathStage();
+  } else {
+    playTone('nudge');
+    logMisconception('math', 2, 'division_why_remainder', 'Selected box is full instead of remainder < divisor');
+    triggerSocraticHint('division_why_remainder', 'ตอบว่ากล่องเต็มแล้ว');
+  }
+}
+
+/* ============================================================================
+   6. SUBJECT 2: SCIENCE (MYSTERY MAGNET LAB)
+============================================================================ */
+const MAGNET_ITEMS = [
+  { id: 'iron_nail', name: 'ตะปูเหล็ก', icon: '🔩', magnetic: true, material: 'เหล็ก' },
+  { id: 'aluminum_can', name: 'กระป๋องน้ำอัดลม', icon: '🥫', magnetic: false, material: 'อลูมิเนียม' },
+  { id: 'paperclip', name: 'คลิปหนีบกระดาษ', icon: '📎', magnetic: true, material: 'เหล็ก' },
+  { id: 'copper_coin', name: 'เหรียญทองแดง', icon: '🪙', magnetic: false, material: 'ทองแดง' },
+  { id: 'eraser', name: 'ยางลบ', icon: '🧽', magnetic: false, material: 'ยาง' },
+  { id: 'wooden_spoon', name: 'ช้อนไม้', icon: '🥄', magnetic: false, material: 'ไม้' }
+];
+
+function renderScienceStage() {
+  const step = curStep('science');
+  const st = appState.stageState.science[step];
+  const badge = document.getElementById('stage-badge');
+  badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full mb-1 bg-emerald-100 text-emerald-700';
+  badge.textContent = 'วิทยาศาสตร์ ป.3 • แรงแม่เหล็ก';
+
+  const titles = {
+    1: 'ด่าน 1: นักวิทยาศาสตร์ทายผล (แม่เหล็กดูดอะไรได้บ้าง?)',
+    2: 'ด่าน 2: นักสืบขั้วแม่เหล็กกล่องดำ',
+    3: 'ด่าน 3: รถแม่เหล็กเก็บขยะระยะไกล (แรงไม่สัมผัส)'
+  };
+  const scenarios = {
+    1: '🔬 <strong>ตั้งสมมติฐานก่อนทดลอง!</strong> ลองทายดูสิว่าของ 6 ชิ้นนี้ ชิ้นไหนจะถูกแม่เหล็กดูดติด? <em>(ต้องทายให้ครบทั้ง 6 ชิ้นก่อน ปุ่มเปิดเครื่องทดลองถึงจะทำงานนะ!)</em>',
+    2: '📦 <strong>ปริศนากล่องดำ:</strong> แท่งแม่เหล็กในกล่องถูกปิดป้ายบังไว้ ไม่รู้ว่าด้านซ้ายเป็นขั้ว <code>N</code> หรือ <code>S</code>! ลองเลือกขั้วของหนูไปจ่อด้านซ้ายแล้วสังเกตว่ามันดูดหรือผลัก!',
+    3: '🚙 <strong>ภารกิจแรงไม่สัมผัส:</strong> ขับรถแม่เหล็กไปอยู่เหนือ "ตะปูเหล็ก" ในสนามหญ้า แล้วกดเปิดพลังแม่เหล็กเพื่อดูดมันขึ้นมาโดยไม่ต้องเอามือไปแตะ!'
+  };
+  document.getElementById('stage-title').textContent = titles[step];
+  document.getElementById('stage-scenario').innerHTML = scenarios[step];
+
+  let html = '';
+
+  if (step === 1) {
+    const predictedCount = Object.keys(st.predictions).length;
+    html = `
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        ${MAGNET_ITEMS.map(item => {
+          const pred = st.predictions[item.id];
+          let cardBorder = 'border-slate-200 bg-white';
+          let resultBadge = '';
+          if (st.tested) {
+            const wasRight = (pred === 'attract') === item.magnetic;
+            cardBorder = item.magnetic ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50';
+            resultBadge = `
+              <div class="mt-1 text-xs font-bold px-2 py-1 rounded-lg ${item.magnetic ? 'bg-emerald-200 text-emerald-900' : 'bg-slate-200 text-slate-700'}">
+                ${item.magnetic ? '🧲 ดูดติด! (' + item.material + ')' : '🚫 ไม่ดูด (' + item.material + ')'}
+                ${wasRight ? ' • ทายถูก!' : ' • พลิกโผ!'}
+              </div>`;
+          }
+          return `
+            <div class="border-2 ${cardBorder} rounded-2xl p-3 flex flex-col items-center text-center gap-2 transition-all">
+              <div class="text-4xl transition-transform ${st.tested && item.magnetic ? '-translate-y-1 scale-110' : ''}">${item.icon}</div>
+              <div class="font-bold text-slate-800 text-base">${item.name}</div>
+              ${!st.tested ? `
+                <div class="flex gap-1.5 w-full mt-1">
+                  <button onclick="predictMagnet('${item.id}', 'attract')" class="flex-1 py-2 rounded-xl text-xs font-bold border-2 ${pred === 'attract' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'}">🧲 ดูด</button>
+                  <button onclick="predictMagnet('${item.id}', 'no')" class="flex-1 py-2 rounded-xl text-xs font-bold border-2 ${pred === 'no' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">🚫 ไม่ดูด</button>
+                </div>
+              ` : resultBadge}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    if (!st.tested) {
+      html += `
+        <div class="flex justify-between items-center pt-2">
+          <span class="text-sm font-semibold text-slate-600">ทายผลแล้ว: ${predictedCount} / 6 ชิ้น</span>
+          <button onclick="runMagnetExperiment()" ${predictedCount < 6 ? 'disabled' : ''} class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-lg shadow-sm">
+            ⚡ เปิดเครื่องแม่เหล็กทดสอบ!
+          </button>
+        </div>
+      `;
+    } else if (!st.reflectionOk) {
+      html += `
+        <div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+          <p class="font-bold text-indigo-900">🧠 สรุปผลการทดลอง:</p>
+          <p class="text-indigo-800">จากที่เห็นเมื่อกี้ กระป๋องอลูมิเนียม กับ เหรียญทองแดง ก็เป็นโลหะเหมือนกัน แล้ว "โลหะทุกชนิดถูกแม่เหล็กดูด" จริงไหม?</p>
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <button onclick="answerScience1Reflection(false)" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ก) จริง แม่เหล็กดูดโลหะทุกชนิด</button>
+            <button onclick="answerScience1Reflection(true)" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ข) ไม่จริง ดูดเฉพาะสารแม่เหล็ก เช่น เหล็ก</button>
+          </div>
+        </div>
+      `;
+    } else {
+      completeCurrentStep('เยี่ยมมาก! แม่เหล็กไม่ได้ดูดโลหะทุกชนิด แต่ดูดเฉพาะสารแม่เหล็ก (เช่น เหล็ก) จึงไม่ดูดอลูมิเนียมหรือทองแดง');
+    }
+  } else if (step === 2) {
+    // Black-box magnet poles: Mystery left = N, right = S
+    const res = st.lastInteraction;
+    const isRepel = res && res.result === 'repel';
+    const isAttract = res && res.result === 'attract';
+
+    html = `
+      <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 flex flex-col items-center gap-5">
+        <!-- Magnet Arena -->
+        <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-8 w-full py-4">
+          <!-- Student Test Magnet -->
+          <div class="flex flex-col items-center gap-2">
+            <span class="text-xs font-bold text-slate-500">แม่เหล็กของหนู</span>
+            <div class="flex rounded-xl overflow-hidden border-2 border-slate-700 shadow-sm text-white font-bold text-lg transition-transform duration-300 ${isAttract ? 'translate-x-4' : isRepel ? '-translate-x-4' : ''}">
+              ${st.selectedPole === 'N'
+                ? '<div class="w-14 h-12 bg-blue-600 flex items-center justify-center">S</div><div class="w-14 h-12 bg-rose-600 flex items-center justify-center">N</div>'
+                : '<div class="w-14 h-12 bg-rose-600 flex items-center justify-center">N</div><div class="w-14 h-12 bg-blue-600 flex items-center justify-center">S</div>'}
+            </div>
+            <div class="flex gap-2 mt-1">
+              <button onclick="selectTestPole('N')" class="px-3 py-1.5 rounded-xl text-sm font-bold border-2 ${st.selectedPole === 'N' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-700 border-slate-300'}">หันขั้ว N จ่อ</button>
+              <button onclick="selectTestPole('S')" class="px-3 py-1.5 rounded-xl text-sm font-bold border-2 ${st.selectedPole === 'S' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300'}">หันขั้ว S จ่อ</button>
+            </div>
+          </div>
+
+          <!-- Force Indicator -->
+          <div class="text-center min-w-[110px]">
+            ${res ? (isRepel
+              ? '<div class="pop-in bg-amber-100 border-2 border-amber-400 text-amber-900 px-3 py-2 rounded-2xl font-bold text-sm">⬅️ 💥 ➡️<br>แรงผลักหนี!</div>'
+              : '<div class="pop-in bg-emerald-100 border-2 border-emerald-400 text-emerald-900 px-3 py-2 rounded-2xl font-bold text-sm">➡️ 🧲 ⬅️<br>แรงดูดติด!</div>')
+              : '<span class="text-slate-400 text-sm">กดปุ่มทดสอบด้านล่าง</span>'}
+          </div>
+
+          <!-- Mystery Black Box Magnet (Actual Left=N, Right=S) -->
+          <div class="flex flex-col items-center gap-2">
+            <span class="text-xs font-bold text-slate-500">กล่องดำปริศนา</span>
+            <div class="flex rounded-xl overflow-hidden border-2 border-slate-800 shadow-md text-white font-bold text-lg transition-transform duration-300 ${isRepel ? 'translate-x-5' : isAttract ? '-translate-x-3' : ''}">
+              <div class="w-16 h-12 bg-slate-800 flex items-center justify-center border-r border-slate-600">${st.solved ? 'N (เฉลย)' : '?'}</div>
+              <div class="w-16 h-12 bg-slate-700 flex items-center justify-center">${st.solved ? 'S' : '?'}</div>
+            </div>
+            <span class="text-xs text-slate-500">ด้านซ้ายคือขั้วอะไร?</span>
+          </div>
+        </div>
+
+        <button onclick="testMysteryPole()" class="touch-btn px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-sm">
+          👉 เลื่อนขั้ว ${st.selectedPole} เข้าไปจ่อด้านซ้ายกล่องดำ!
+        </button>
+
+        ${st.testedLeft && !st.solved ? `
+          <div class="pop-in w-full bg-white border-2 border-indigo-200 rounded-2xl p-4 text-center space-y-3">
+            <p class="font-bold text-slate-800">จากผลการจ่อแม่เหล็ก ด้านซ้ายของกล่องดำ (?) คือขั้วอะไรเอ่ย?</p>
+            <div class="flex justify-center gap-3">
+              <button onclick="guessMysteryPole('N')" class="touch-btn px-6 py-2.5 rounded-2xl bg-rose-100 hover:bg-rose-200 border-2 border-rose-400 font-bold text-rose-900">ขั้วเหนือ (N)</button>
+              <button onclick="guessMysteryPole('S')" class="touch-btn px-6 py-2.5 rounded-2xl bg-blue-100 hover:bg-blue-200 border-2 border-blue-400 font-bold text-blue-900">ขั้วใต้ (S)</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+    if (st.solved) {
+      completeCurrentStep('สุดยอดนักสืบ! เพราะขั้ว N เหมือนกันจะผลักกันหนี และขั้วต่างกัน (S กับ N) จะดูดเข้าหากัน');
+    }
+  } else if (step === 3) {
+    // Magnet Rover Non-Contact Force
+    const slots = [
+      { idx: 0, item: '🥫 กระป๋องอลูมิเนียม', isIron: false },
+      { idx: 1, item: '🔩 ตะปูเหล็กอันตราย', isIron: true },
+      { idx: 2, item: '🍂 ใบไม้แห้ง', isIron: false }
+    ];
+    html = `
+      <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 space-y-6">
+        <!-- Rover Track -->
+        <div class="grid grid-cols-3 gap-3 text-center">
+          ${slots.map(sl => `
+            <div class="flex flex-col items-center gap-3">
+              <div class="h-16 flex items-center justify-center">
+                ${st.roverPos === sl.idx
+                  ? `<div class="pop-in bg-blue-600 text-white px-3 py-2 rounded-2xl font-bold shadow-md border-2 border-blue-800">🚙 รถแม่เหล็ก ${st.magnetOn ? '⚡' : ''}</div>`
+                  : '<div class="text-slate-300 text-xs">รางรถ</div>'}
+              </div>
+              <!-- Air gap showing non-contact force -->
+              <div class="h-10 flex items-center justify-center text-sm font-bold text-emerald-700">
+                ${st.roverPos === sl.idx && st.magnetOn && sl.isIron ? '⬆️ แรงไม่สัมผัสดูดลอยขึ้น! ⬆️' : '↕️ ช่องว่างอากาศ'}
+              </div>
+              <div class="w-full p-3 rounded-2xl border-2 ${sl.isIron && st.collectedNail ? 'bg-emerald-200 border-emerald-500 -translate-y-4 transition-transform' : 'bg-white border-emerald-200'} font-semibold text-sm">
+                ${sl.isIron && st.collectedNail ? '✅ เก็บตะปูสำเร็จ!' : sl.item}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="moveRover(-1)" ${st.roverPos <= 0 ? 'disabled' : ''} class="touch-btn px-5 py-2.5 bg-white border-2 border-slate-300 rounded-2xl font-bold disabled:opacity-40">⬅️ เลื่อนซ้าย</button>
+          <button onclick="activateRoverMagnet()" class="touch-btn px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold shadow-sm">🧲 เปิดพลังแม่เหล็กดูดระยะไกล!</button>
+          <button onclick="moveRover(1)" ${st.roverPos >= 2 ? 'disabled' : ''} class="touch-btn px-5 py-2.5 bg-white border-2 border-slate-300 rounded-2xl font-bold disabled:opacity-40">เลื่อนขวา ➡️</button>
+        </div>
+      </div>
+    `;
+    if (st.solved) {
+      completeCurrentStep('สำเร็จ! แม่เหล็กสามารถออกแรงดึงดูดตะปูเหล็กผ่านอากาศได้โดยไม่ต้องสัมผัสตัววัตถุเลย (แรงไม่สัมผัส)');
+    }
+  }
+
+  document.getElementById('interactive-stage').innerHTML = html;
+}
+
+function predictMagnet(itemId, choice) {
+  playTone('click');
+  appState.stageState.science[1].predictions[itemId] = choice;
+  saveState();
+  renderScienceStage();
+}
+
+function runMagnetExperiment() {
+  playTone('success');
+  const st = appState.stageState.science[1];
+  st.tested = true;
+  saveState();
+  renderScienceStage();
+
+  // Detect if kid thought Aluminum Can or Copper Coin was magnetic
+  if (st.predictions['aluminum_can'] === 'attract' || st.predictions['copper_coin'] === 'attract') {
+    logMisconception('science', 1, 'all_metals_magnetic', 'Predicted aluminum_can or copper_coin would attract');
+    triggerSocraticHint('all_metals_magnetic', 'ทายว่ากระป๋องอลูมิเนียม/เหรียญทองแดงจะถูกดูด');
+  } else {
+    addTutorMessage('ai', 'ทายแม่นมาก! ลองสังเกตผลการทดลองแล้วตอบคำถามสรุปด้านล่างดูนะ ✨');
+  }
+}
+
+function answerScience1Reflection(isCorrect) {
+  if (isCorrect) {
+    appState.stageState.science[1].reflectionOk = true;
+    saveState();
+    renderScienceStage();
+  } else {
+    playTone('nudge');
+    logMisconception('science', 1, 'all_metals_magnetic', 'Answered all metals are magnetic');
+    triggerSocraticHint('all_metals_magnetic', 'ตอบว่าแม่เหล็กดูดโลหะทุกชนิด');
+  }
+}
+
+function selectTestPole(pole) {
+  playTone('click');
+  appState.stageState.science[2].selectedPole = pole;
+  saveState();
+  renderScienceStage();
+}
+
+function testMysteryPole() {
+  playTone('click');
+  const st = appState.stageState.science[2];
+  // Actual left pole of Mystery Magnet is 'N'
+  const result = st.selectedPole === 'N' ? 'repel' : 'attract';
+  st.lastInteraction = { testPole: st.selectedPole, result };
+  st.testedLeft = true;
+  saveState();
+  renderScienceStage();
+}
+
+function guessMysteryPole(guess) {
+  const st = appState.stageState.science[2];
+  st.guessedPole = guess;
+  if (guess === 'N') {
+    st.solved = true;
+    saveState();
+    renderScienceStage();
+  } else {
+    playTone('nudge');
+    logMisconception('science', 2, 'like_poles_attract_confusion', `Guessed S when tested ${st.lastInteraction?.testPole} -> ${st.lastInteraction?.result}`);
+    triggerSocraticHint('like_poles_attract_confusion', `ทายว่าเป็นขั้ว S ทั้งที่ตอนจ่อ N มันผลักหนี`);
+  }
+}
+
+function moveRover(delta) {
+  playTone('click');
+  const st = appState.stageState.science[3];
+  st.roverPos = Math.max(0, Math.min(2, st.roverPos + delta));
+  st.magnetOn = false;
+  saveState();
+  renderScienceStage();
+}
+
+function activateRoverMagnet() {
+  const st = appState.stageState.science[3];
+  st.magnetOn = true;
+  if (st.roverPos === 1) {
+    st.collectedNail = true;
+    st.solved = true;
+    saveState();
+    renderScienceStage();
+  } else {
+    playTone('nudge');
+    saveState();
+    renderScienceStage();
+    addTutorMessage('ai', st.roverPos === 0
+      ? 'เอ๊ะ! ตรงนี้เป็นกระป๋องอลูมิเนียม แม่เหล็กไม่ดูดเลย ลองเลื่อนรถไปหาชิ้นที่เป็น "เหล็ก" ดูสิ 🚙'
+      : 'ใบไม้ไม่ใช่สารแม่เหล็กเลยไม่ขยับจ้า ลองเลื่อนรถไปเหนือตะปูเหล็กดูนะ!');
+  }
+}
+
+/* ============================================================================
+   7. SUBJECT 3: ENGLISH (TOWN MAP DETECTIVE)
+============================================================================ */
+const TOWN_PLACES = [
+  { id: 'school', name: 'School', icon: '🏫', row: 0, color: 'bg-sky-100 border-sky-400 text-sky-900' },
+  { id: 'park', name: 'Park', icon: '🌳', row: 0, color: 'bg-emerald-100 border-emerald-400 text-emerald-900' },
+  { id: 'library', name: 'Library', icon: '📚', row: 0, color: 'bg-purple-100 border-purple-400 text-purple-900' },
+  { id: 'bakery', name: 'Bakery', icon: '🥐', row: 1, color: 'bg-amber-100 border-amber-400 text-amber-900' },
+  { id: 'hospital', name: 'Hospital', icon: '🏥', row: 1, color: 'bg-rose-100 border-rose-400 text-rose-900' },
+  { id: 'ice_cream', name: 'Ice Cream Shop', icon: '🍦', row: 1, color: 'bg-pink-100 border-pink-400 text-pink-900' }
+];
+
+const STEP3_WORD_BANK = ['The puppy', 'is', 'next to', 'opposite', 'between', 'the hospital.', 'the park.'];
+
+function renderEnglishStage() {
+  const step = curStep('english');
+  const st = appState.stageState.english[step];
+  const badge = document.getElementById('stage-badge');
+  badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full mb-1 bg-amber-100 text-amber-800';
+  badge.textContent = 'ภาษาอังกฤษ ป.3 • Places & Prepositions in Context';
+
+  const titles = {
+    1: 'ด่าน 1: ตามหาลูกหมาฝั่งตรงข้าม (Opposite)',
+    2: 'ด่าน 2: ซ่อนตัวอยู่ตรงกลาง (Between)',
+    3: 'ด่าน 3: ต่อประโยคบอกทางเพื่อน (Next to)'
+  };
+  const clues = {
+    1: { en: 'My puppy is opposite the bakery.', th: 'ฟังเสียงคำใบ้ แล้วคลิกเลือกตึกที่ลูกหมาซ่อนอยู่บนแผนที่ได้เลย!' },
+    2: { en: 'The puppy is between the school and the library.', th: 'ลูกหมาวิ่งหนีไปอีกแล้ว! ลองดูความสัมพันธ์ของคำว่า between บนแผนที่สิ' },
+    3: { en: 'The puppy is next to the hospital.', th: 'ดูตำแหน่งลูกหมา 🐶 ที่ร้านไอศกรีมสิ! มันอยู่ติดกับโรงพยาบาล (Hospital) ลองต่อบล็อกคำศัพท์เพื่อบอกเพื่อนดูนะ' }
+  };
+
+  document.getElementById('stage-title').textContent = titles[step];
+  document.getElementById('stage-scenario').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="text-sm text-slate-600 mb-1">${clues[step].th}</p>
+        ${step < 3 ? `<p class="text-xl font-bold text-amber-900">"${clues[step].en}"</p>` : ''}
+      </div>
+      ${step < 3 ? `
+        <button onclick="speakEnglish('${clues[step].en}')" class="touch-btn px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm flex items-center gap-2">
+          <span>🔊</span><span>ฟังเสียงภาษาอังกฤษ</span>
+        </button>
+      ` : ''}
+    </div>
+  `;
+
+  // Render 2D Town Map
+  const topPlaces = TOWN_PLACES.filter(p => p.row === 0);
+  const bottomPlaces = TOWN_PLACES.filter(p => p.row === 1);
+
+  const renderPlaceCard = (p) => {
+    const isSelected = st.selectedPlace === p.id;
+    const showPuppyHere = (step === 1 && st.solved && p.id === 'school')
+      || (step === 2 && st.solved && p.id === 'park')
+      || (step === 3 && p.id === 'ice_cream');
+    const highlightHospital = step === 3 && p.id === 'hospital';
+
+    return `
+      <button onclick="${step < 3 ? `selectMapPlace('${p.id}')` : ''}" class="relative p-3 rounded-2xl border-2 ${p.color} ${isSelected ? 'ring-4 ring-amber-400 scale-[1.02]' : ''} ${highlightHospital ? 'ring-4 ring-indigo-400' : ''} flex flex-col items-center justify-center gap-1 min-h-[104px] transition-all ${step < 3 ? 'hover:shadow-md cursor-pointer' : 'cursor-default'}">
+        <span class="text-3xl">${p.icon}</span>
+        <span class="font-bold text-sm sm:text-base leading-tight">${p.name}</span>
+        ${showPuppyHere ? '<span class="absolute -top-3 -right-2 text-3xl bg-white rounded-full p-1 shadow-md border-2 border-amber-400 pop-in">🐶</span>' : ''}
+      </button>
+    `;
+  };
+
+  let html = `
+    <!-- 2D Interactive Town Map -->
+    <div class="bg-slate-100 border-2 border-slate-300 rounded-3xl p-4 space-y-3">
+      <!-- Top Row -->
+      <div class="grid grid-cols-3 gap-3">
+        ${topPlaces.map(renderPlaceCard).join('')}
+      </div>
+
+      <!-- Main Road -->
+      <div class="bg-slate-700 text-slate-200 rounded-xl py-2 px-4 flex items-center justify-between text-xs font-bold tracking-widest">
+        <span>— — —</span>
+        <span>🛣️ MAIN STREET (ถนนใหญ่)</span>
+        <span>— — —</span>
+      </div>
+
+      <!-- Bottom Row -->
+      <div class="grid grid-cols-3 gap-3">
+        ${bottomPlaces.map(renderPlaceCard).join('')}
+      </div>
+    </div>
+  `;
+
+  if (step === 3) {
+    html += `
+      <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-amber-900">🧩 ต่อประโยคบอกตำแหน่งของลูกหมา 🐶:</span>
+          <button onclick="clearSentenceBlocks()" class="text-xs px-3 py-1 bg-white border border-amber-300 rounded-xl font-semibold text-amber-800 hover:bg-amber-100">ล้างประโยค</button>
+        </div>
+        <!-- Answer Drop Zone -->
+        <div class="min-h-[58px] bg-white border-2 border-dashed border-amber-400 rounded-2xl p-2 flex flex-wrap gap-2 items-center">
+          ${st.chosenIdx.length > 0
+            ? st.chosenIdx.map((bankIdx, i) => `<button onclick="removeSentenceBlock(${i})" aria-label="เอาคำว่า ${STEP3_WORD_BANK[bankIdx]} ออกจากประโยค" class="px-3.5 py-2 bg-amber-500 text-white font-bold rounded-xl shadow-xs hover:bg-amber-600">${STEP3_WORD_BANK[bankIdx]}</button>`).join('')
+            : '<span class="text-slate-400 text-sm px-2">คลิกคำศัพท์ด้านล่างเพื่อเรียงเป็นประโยค...</span>'}
+        </div>
+        <!-- Word Bank -->
+        <div class="flex flex-wrap gap-2">
+          ${STEP3_WORD_BANK.map((w, bankIdx) => {
+            const used = st.chosenIdx.includes(bankIdx);
+            return `<button onclick="addSentenceBlock(${bankIdx})" ${used ? 'disabled' : ''} class="touch-btn px-4 py-2 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-amber-100 disabled:opacity-35">${w}</button>`;
+          }).join('')}
+        </div>
+        <div class="flex justify-between items-center pt-1">
+          <button onclick="speakEnglish(getChosenSentence())" class="touch-btn px-4 py-2 bg-white border-2 border-amber-400 text-amber-900 font-bold rounded-2xl">🔊 ฟังประโยคที่แต่ง</button>
+          <button onclick="checkEnglishStep3()" class="touch-btn px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm">ตรวจประโยค ✓</button>
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (step === 1 && st.solved) {
+    completeCurrentStep('เก่งมาก! "opposite" แปลว่าอยู่ฝั่งตรงข้ามกันข้ามถนน (School อยู่ตรงข้ามถนนกับ Bakery)');
+  } else if (step === 2 && st.solved) {
+    completeCurrentStep('เข้าใจเป๊ะ! "between" แปลว่าอยู่ตรงกลางคั่นระหว่างสถานที่ 2 แห่ง (Park อยู่ระหว่าง School และ Library)');
+  } else if (step === 3 && st.solved) {
+    completeCurrentStep('สุดยอด! "next to" คืออยู่ติดกันฝั่งเดียวกัน (The puppy is next to the hospital.)');
+  }
+}
+
+function selectMapPlace(placeId) {
+  const step = curStep('english');
+  const st = appState.stageState.english[step];
+  st.selectedPlace = placeId;
+
+  if (step === 1) {
+    if (placeId === 'school') {
+      st.solved = true;
+      saveState();
+      renderEnglishStage();
+    } else {
+      playTone('nudge');
+      saveState();
+      renderEnglishStage();
+      // Bakery is bottom row. Bottom-row picks = same side of the street (next to vs opposite confusion).
+      // Top-row picks that aren't School = right side of street but wrong column (position-word context gap).
+      const clickedPlace = TOWN_PLACES.find(p => p.id === placeId);
+      const tag = clickedPlace && clickedPlace.row === 1 ? 'confuse_opposite_next_to' : 'vocab_context_gap';
+      logMisconception('english', 1, tag, `Clicked ${placeId} instead of school (opposite bakery)`);
+      triggerSocraticHint(tag, `คลิกเลือก ${placeId} แทนที่จะเป็นตึกตรงข้าม Bakery`);
+    }
+  } else if (step === 2) {
+    if (placeId === 'park') {
+      st.solved = true;
+      saveState();
+      renderEnglishStage();
+    } else {
+      playTone('nudge');
+      saveState();
+      renderEnglishStage();
+      logMisconception('english', 2, 'misunderstand_between', `Clicked ${placeId} instead of park (between school & library)`);
+      triggerSocraticHint('misunderstand_between', `คลิกเลือก ${placeId} แทนที่จะเป็นตึกตรงกลางระหว่าง School กับ Library`);
+    }
+  }
+}
+
+function getChosenSentence() {
+  return appState.stageState.english[3].chosenIdx.map(i => STEP3_WORD_BANK[i]).join(' ');
+}
+
+function addSentenceBlock(bankIdx) {
+  playTone('click');
+  const st = appState.stageState.english[3];
+  if (!st.chosenIdx.includes(bankIdx)) {
+    st.chosenIdx.push(bankIdx);
+    saveState();
+    renderEnglishStage();
+  }
+}
+
+function removeSentenceBlock(idx) {
+  playTone('click');
+  appState.stageState.english[3].chosenIdx.splice(idx, 1);
+  saveState();
+  renderEnglishStage();
+}
+
+function clearSentenceBlocks() {
+  playTone('click');
+  appState.stageState.english[3].chosenIdx = [];
+  saveState();
+  renderEnglishStage();
+}
+
+function checkEnglishStep3() {
+  const st = appState.stageState.english[3];
+  const sentence = getChosenSentence();
+  if (sentence === 'The puppy is next to the hospital.') {
+    st.solved = true;
+    saveState();
+    speakEnglish(sentence);
+    renderEnglishStage();
+  } else {
+    playTone('nudge');
+    const tag = st.chosenIdx.includes(STEP3_WORD_BANK.indexOf('opposite')) ? 'confuse_opposite_next_to' : 'english_sentence_order';
+    logMisconception('english', 3, tag, `Built sentence: "${sentence}"`);
+    triggerSocraticHint(tag, `เรียงประโยคได้ว่า "${sentence}"`);
+  }
+}
+
+/* ============================================================================
+   7B. LESSON 2 — SHARED HELPERS
+============================================================================ */
+const LESSON_META = {
+  math:    { 1: '🍪 แบ่งขนม',      2: '🍕 พิซซ่าเศษส่วน' },
+  science: { 1: '🧲 แม่เหล็ก',     2: '⚡ พลังงานไฟฟ้า' },
+  english: { 1: '🗺️ แผนที่เมือง', 2: '🥐 คาเฟ่ชวนหิว' }
+};
+const SUBJECT_COLORS = {
+  math: { on: 'bg-blue-600 text-white border-blue-600', off: 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50' },
+  science: { on: 'bg-emerald-600 text-white border-emerald-600', off: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50' },
+  english: { on: 'bg-amber-500 text-white border-amber-500', off: 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50' }
+};
+
+function renderLessonSwitcher() {
+  const sub = appState.sessionState.activeSubject;
+  const active = curLesson(sub);
+  document.getElementById('lesson-switcher').innerHTML = [1, 2].map(n => {
+    const done = [1, 2, 3].filter(k => appState.studentProfile.completedSteps.includes(stepKey(sub, n, k))).length;
+    const c = SUBJECT_COLORS[sub][n === active ? 'on' : 'off'];
+    return `<button onclick="switchLesson('${sub}', ${n})" data-lesson="${n}" aria-pressed="${n === active}" class="touch-btn px-4 py-2 rounded-2xl font-semibold text-sm sm:text-base border-2 ${c}">บทที่ ${n}: ${LESSON_META[sub][n]} <span class="text-xs opacity-80">(${done}/3)</span></button>`;
+  }).join('');
+}
+
+function setStageHeader(badgeText, badgeCls, title, scenarioHTML) {
+  const badge = document.getElementById('stage-badge');
+  badge.className = `inline-block text-xs font-bold px-3 py-1 rounded-full mb-1 ${badgeCls}`;
+  badge.textContent = badgeText;
+  document.getElementById('stage-title').textContent = title;
+  document.getElementById('stage-scenario').innerHTML = scenarioHTML;
+}
+
+function fracHTML(n, d, cls = 'text-2xl') {
+  return `<span class="inline-flex flex-col items-center align-middle leading-none font-bold ${cls}"><span class="px-1">${n}</span><span class="w-full border-t-4 border-current my-0.5"></span><span class="px-1">${d}</span></span>`;
+}
+
+function getLesson2HintTag(sub, step) {
+  if (sub === 'math') return ['fraction_denominator_confusion', 'larger_denominator_larger_piece', 'equivalent_fraction_mismatch'][step - 1];
+  if (sub === 'science') {
+    if (step === 1) return 'heat_vs_wind_confusion';
+    if (step === 2) return 'energy_single_form_only';
+    return appState.stageState.science2[3].partA ? 'bulb_only_light_misconception' : 'energy_single_form_only';
+  }
+  return ['confuse_a_an_sound', 'use_a_with_uncountable_or_plural', 'café_order_structure'][step - 1];
+}
+
+function wrongMove(sub, step, tag, desc) {
+  playTone('nudge');
+  logMisconception(sub, step, tag, desc);
+  triggerSocraticHint(tag, desc);
+}
+
+/* ============================================================================
+   7C. MATH LESSON 2 — FRACTION PIZZA LAB
+============================================================================ */
+function pizzaSVG({ slices = 0, picked = [], clickFn = null, size = 180, label = 'พิซซ่า' }) {
+  const cx = 100, cy = 100, r = 86;
+  const pt = (a, rad = r) => [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
+  let body = '<circle cx="100" cy="100" r="93" fill="#B45309"/>';
+  if (slices < 2) {
+    body += '<circle cx="100" cy="100" r="86" fill="#FEF3C7" stroke="#92400E" stroke-width="3"/>';
+  } else {
+    for (let i = 0; i < slices; i++) {
+      const a1 = -Math.PI / 2 + (i * 2 * Math.PI) / slices;
+      const a2 = -Math.PI / 2 + ((i + 1) * 2 * Math.PI) / slices;
+      const [x1, y1] = pt(a1), [x2, y2] = pt(a2);
+      const sel = picked.includes(i);
+      const attrs = clickFn
+        ? ` onclick="${clickFn}(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${clickFn}(${i})}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="ชิ้นที่ ${i + 1}${sel ? ' (เลือกแล้ว)' : ''}" style="cursor:pointer"`
+        : '';
+      body += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${sel ? '#FB923C' : '#FEF3C7'}" stroke="#92400E" stroke-width="3" stroke-linejoin="round"${attrs}/>`;
+      if (sel) {
+        const [px, py] = pt((a1 + a2) / 2, r * 0.62);
+        body += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="8" fill="#B91C1C" pointer-events="none"/>`;
+      }
+    }
+  }
+  return `<svg viewBox="0 0 200 200" width="${size}" height="${size}" role="group" aria-label="${label}" class="shrink-0">${body}</svg>`;
+}
+
+function pizzaBox(title, svg, extra = '') {
+  return `<div class="flex flex-col items-center gap-2 bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
+    <div class="font-bold text-amber-900">${title}</div>${svg}${extra}</div>`;
+}
+
+function renderMath2Stage() {
+  const step = curStep('math');
+  const st = appState.stageState.math2[step];
+  const titles = {
+    1: 'ด่าน 1: ออเดอร์พิซซ่า 3/4 ถาด',
+    2: 'ด่าน 2: ชิ้นไหนใหญ่กว่ากัน? (1/3 เทียบ 1/6)',
+    3: 'ด่าน 3: เศษส่วนที่เท่ากัน (1/2 = ?/4)'
+  };
+  const scenarios = {
+    1: '🍕 <strong>ลูกค้าสั่ง:</strong> <em>"ขอพิซซ่า 3/4 ถาด"</em> เลือกปุ่มหั่นพิซซ่าให้ถูกก่อน แล้วคลิกชิ้นที่ลูกค้าต้องการบนถาด',
+    2: '⚖️ <strong>พิซซ่า 2 ถาดขนาดเท่ากัน</strong> ถาด A หั่น 3 ชิ้นหยิบ 1 ชิ้น ถาด B หั่น 6 ชิ้นหยิบ 1 ชิ้น <strong>ถาดไหนได้ชิ้นใหญ่กว่า?</strong>',
+    3: '🟰 <strong>ถาดซ้ายคือ 1/2 ถาด</strong> (หั่น 2 ชิ้น หยิบ 1 ชิ้น) ถาดขวาหั่นไว้ 4 ชิ้น คลิกระบายชิ้นให้ได้ <strong>ปริมาณพิซซ่าเท่ากับถาดซ้ายเป๊ะ</strong>'
+  };
+  setStageHeader('คณิตศาสตร์ ป.3 • เศษส่วน', 'bg-blue-100 text-blue-700', titles[step], scenarios[step]);
+
+  let html = '';
+  if (step === 1) {
+    const n = st.slices;
+    html = `
+      <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="เลือกจำนวนชิ้นที่หั่น">
+        <span class="font-semibold text-slate-600">🔪 หั่นพิซซ่าเป็น:</span>
+        ${[2, 3, 4, 6].map(k => `<button onclick="setPizzaSlices(${k})" aria-pressed="${n === k}" class="touch-btn px-4 py-2 rounded-2xl font-bold border-2 ${n === k ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">${k} ชิ้น</button>`).join('')}
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-6">
+        ${pizzaBox(n ? `หั่น ${n} ชิ้นเท่าๆ กัน` : 'ยังไม่ได้หั่น', pizzaSVG({ slices: n, picked: st.picked, clickFn: n ? 'togglePizzaSlice' : null, size: 220, label: 'ถาดพิซซ่า' }))}
+        <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 text-center min-w-[170px]">
+          <div class="text-sm font-semibold text-blue-700 mb-1">เศษส่วนที่หนูจัด</div>
+          ${n ? fracHTML(st.picked.length, n, 'text-4xl text-blue-900') : '<span class="text-slate-400">เลือกจำนวนชิ้นก่อน</span>'}
+          <div class="text-xs text-slate-500 mt-2">เป้าหมาย: ${fracHTML(3, 4, 'text-lg')}</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
+        <button onclick="resetMath2()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ จัดใหม่</button>
+        <button onclick="checkMath2()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจออเดอร์ ✓</button>
+      </div>`;
+  } else if (step === 2) {
+    const opt = (id, text) => `<button onclick="answerPizzaCompare('${id}')" class="touch-btn flex-1 px-4 py-3 rounded-2xl font-bold border-2 bg-white hover:bg-blue-50 border-blue-200 text-slate-800">${text}</button>`;
+    html = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        ${pizzaBox(`ถาด A • ${fracHTML(1, 3, 'text-xl')}`, pizzaSVG({ slices: 3, picked: [0], size: 190, label: 'ถาด A หั่น 3 ชิ้น' }))}
+        ${pizzaBox(`ถาด B • ${fracHTML(1, 6, 'text-xl')}`, pizzaSVG({ slices: 6, picked: [0], size: 190, label: 'ถาด B หั่น 6 ชิ้น' }))}
+      </div>
+      <p class="text-center font-bold text-slate-800">ชิ้นที่หยิบจากถาดไหนใหญ่กว่า?</p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        ${opt('A', 'ถาด A (1/3) ใหญ่กว่า')}${opt('B', 'ถาด B (1/6) ใหญ่กว่า')}${opt('same', 'เท่ากัน')}
+      </div>`;
+  } else {
+    html = `
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        ${pizzaBox(`ถาดซ้าย • ${fracHTML(1, 2, 'text-xl')}`, pizzaSVG({ slices: 2, picked: [0], size: 190, label: 'ถาดซ้าย หั่น 2 ชิ้น' }))}
+        <div class="text-4xl font-bold text-slate-500" aria-hidden="true">=</div>
+        ${pizzaBox(`ถาดขวา • ${fracHTML(st.picked.length, 4, 'text-xl')}`, pizzaSVG({ slices: 4, picked: st.picked, clickFn: 'togglePizzaSlice', size: 190, label: 'ถาดขวา หั่น 4 ชิ้น' }))}
+      </div>
+      <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 text-center text-lg font-bold text-blue-900">
+        ${fracHTML(1, 2, 'text-2xl')} = ${fracHTML(st.picked.length, 4, 'text-2xl')}
+      </div>
+      <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
+        <button onclick="resetMath2()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ ล้างสี</button>
+        <button onclick="checkMath2()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button>
+      </div>`;
+  }
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (st.solved) {
+    completeCurrentStep({
+      1: '3/4 คือหั่นเป็น 4 ชิ้นเท่าๆ กัน (ตัวล่าง) แล้วหยิบมา 3 ชิ้น (ตัวบน)',
+      2: 'เก่งมาก! ยิ่งหั่นเป็นหลายชิ้น แต่ละชิ้นยิ่งเล็กลง 1/3 จึงใหญ่กว่า 1/6',
+      3: 'ยอดเยี่ยม! 1/2 = 2/4 เพราะปริมาณพิซซ่าเท่ากัน แค่หั่นเป็นชิ้นเล็กลงและหยิบมากขึ้น'
+    }[step]);
+  }
+}
+
+function setPizzaSlices(n) {
+  playTone('click');
+  const st = appState.stageState.math2[1];
+  st.slices = n; st.picked = []; st.solved = false;
+  saveState(); renderMath2Stage();
+}
+
+function togglePizzaSlice(i) {
+  playTone('click');
+  const st = appState.stageState.math2[curStep('math')];
+  const at = st.picked.indexOf(i);
+  if (at >= 0) st.picked.splice(at, 1); else st.picked.push(i);
+  st.solved = false;
+  saveState(); renderMath2Stage();
+}
+
+function resetMath2() {
+  playTone('click');
+  const step = curStep('math');
+  appState.stageState.math2[step] = step === 1 ? { slices: 0, picked: [], solved: false } : { picked: [], solved: false };
+  saveState(); renderMath2Stage();
+}
+
+function checkMath2() {
+  const step = curStep('math');
+  const st = appState.stageState.math2[step];
+  if (step === 1) {
+    if (st.slices !== 4) return wrongMove('math', 1, 'fraction_denominator_confusion', `หั่นพิซซ่า ${st.slices || 0} ชิ้น แต่ออเดอร์ 3/4 ต้องหั่น 4 ชิ้น`);
+    if (st.picked.length !== 3) return wrongMove('math', 1, 'fraction_denominator_confusion', `หยิบ ${st.picked.length} ชิ้นจาก 4 แต่ออเดอร์คือ 3 ชิ้น`);
+  } else if (step === 3) {
+    if (st.picked.length !== 2) return wrongMove('math', 3, 'equivalent_fraction_mismatch', `ระบาย ${st.picked.length}/4 ซึ่งไม่เท่ากับ 1/2`);
+  }
+  st.solved = true;
+  saveState(); renderMath2Stage();
+}
+
+function answerPizzaCompare(choice) {
+  const st = appState.stageState.math2[2];
+  st.guess = choice;
+  if (choice === 'A') { st.solved = true; saveState(); renderMath2Stage(); return; }
+  saveState();
+  wrongMove('math', 2, 'larger_denominator_larger_piece', choice === 'B' ? 'ตอบว่า 1/6 ใหญ่กว่า 1/3 เพราะเลข 6 มากกว่า' : 'ตอบว่าสองถาดเท่ากัน');
+}
+
+/* ============================================================================
+   7D. SCIENCE LESSON 2 — ENERGY TRANSFORMER HOUSE
+============================================================================ */
+const ENERGY = {
+  mech:  { icon: '⚙️', th: 'พลังงานกล' },
+  heat:  { icon: '🔥', th: 'ความร้อน' },
+  light: { icon: '💡', th: 'แสง' },
+  sound: { icon: '🔊', th: 'เสียง' }
+};
+const S2_APPLIANCES = [
+  { id: 'fan', name: 'พัดลม', truth: 'mech' },
+  { id: 'iron', name: 'เตารีด', truth: 'heat' },
+  { id: 'lamp', name: 'โคมไฟ', truth: 'light' }
+];
+
+function applianceSVG(id, on) {
+  const cls = (c) => (on ? c : '');
+  const w = (inner, label) => `<svg viewBox="0 0 100 100" width="104" height="104" role="img" aria-label="${label}${on ? ' (กำลังทำงาน)' : ''}">${inner}</svg>`;
+  if (id === 'fan') return w(`<rect x="44" y="62" width="12" height="28" fill="#94A3B8"/><rect x="30" y="88" width="40" height="6" rx="3" fill="#64748B"/>
+    <circle cx="50" cy="40" r="30" fill="none" stroke="#94A3B8" stroke-width="3"/>
+    <g class="${cls('anim-spin')}"><ellipse cx="50" cy="22" rx="7" ry="15" fill="#60A5FA"/><ellipse cx="50" cy="22" rx="7" ry="15" fill="#60A5FA" transform="rotate(120 50 40)"/><ellipse cx="50" cy="22" rx="7" ry="15" fill="#60A5FA" transform="rotate(240 50 40)"/></g><circle cx="50" cy="40" r="5" fill="#1E40AF"/>`, 'พัดลม');
+  if (id === 'iron') return w(`<path d="M12 72 L78 72 Q94 72 90 56 L70 38 L28 38 Q20 38 20 48 Z" fill="${on ? '#F87171' : '#94A3B8'}" stroke="#475569" stroke-width="3"/><rect x="28" y="26" width="38" height="10" rx="5" fill="#475569"/>
+    ${on ? '<path class="anim-steam" d="M36 22 q-6-8 0-14 M52 22 q-6-8 0-14 M68 24 q-6-8 0-14" stroke="#94A3B8" stroke-width="3" fill="none" stroke-linecap="round"/>' : ''}`, 'เตารีด');
+  if (id === 'lamp') return w(`${on ? '<g class="anim-glow" stroke="#FACC15" stroke-width="4" stroke-linecap="round"><line x1="50" y1="4" x2="50" y2="12"/><line x1="16" y1="18" x2="22" y2="24"/><line x1="84" y1="18" x2="78" y2="24"/><line x1="8" y1="46" x2="16" y2="46"/><line x1="92" y1="46" x2="84" y2="46"/></g>' : ''}
+    <circle cx="50" cy="44" r="22" fill="${on ? '#FDE047' : '#E2E8F0'}" stroke="#94A3B8" stroke-width="3"/><rect x="40" y="64" width="20" height="14" rx="3" fill="#64748B"/><rect x="34" y="78" width="32" height="8" rx="3" fill="#475569"/>`, 'โคมไฟ');
+  if (id === 'speaker') return w(`<rect x="22" y="12" width="46" height="76" rx="8" fill="#334155"/><circle cx="45" cy="36" r="9" fill="#94A3B8"/><circle cx="45" cy="66" r="14" fill="#94A3B8"/>
+    ${on ? '<g class="anim-wave" fill="none" stroke="#3B82F6" stroke-width="4" stroke-linecap="round"><path d="M74 38 q8 12 0 24"/><path d="M82 30 q14 20 0 40"/></g>' : ''}`, 'ลำโพง');
+  if (id === 'dryer') return w(`<path d="M14 36 Q14 22 32 22 L62 22 Q74 22 74 34 L74 44 Q74 54 62 54 L32 54 Q14 54 14 40 Z" fill="#F472B6" stroke="#9D174D" stroke-width="3"/><rect x="34" y="52" width="16" height="36" rx="6" fill="#9D174D"/>
+    ${on ? '<g class="anim-wind" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"><line x1="78" y1="28" x2="96" y2="28"/><line x1="78" y1="38" x2="98" y2="38"/><line x1="78" y1="48" x2="96" y2="48"/></g><g class="anim-steam" stroke="#EF4444" stroke-width="3" fill="none" stroke-linecap="round"><path d="M82 60 q-5-6 0-12 M92 62 q-5-6 0-12"/></g>' : ''}`, 'เครื่องเป่าผม');
+  // tv
+  return w(`<rect x="8" y="16" width="70" height="46" rx="6" fill="#1E293B"/><rect x="13" y="21" width="60" height="36" rx="3" fill="${on ? '#38BDF8' : '#334155'}"/>
+    ${on ? '<circle class="anim-glow" cx="30" cy="38" r="8" fill="#FDE047"/><rect class="anim-glow" x="44" y="30" width="20" height="16" fill="#F472B6"/><g class="anim-wave" fill="none" stroke="#3B82F6" stroke-width="3" stroke-linecap="round"><path d="M82 30 q8 10 0 20"/><path d="M90 24 q12 16 0 32"/></g>' : ''}
+    <rect x="34" y="62" width="10" height="10" fill="#64748B"/><rect x="22" y="72" width="34" height="5" rx="2" fill="#475569"/>`, 'สมาร์ททีวี');
+}
+
+function energyChip(key) {
+  return `${ENERGY[key].icon} ${ENERGY[key].th}`;
+}
+
+function renderScience2Stage() {
+  const step = curStep('science');
+  const st = appState.stageState.science2[step];
+  const titles = {
+    1: 'ด่าน 1: ทายก่อนเสียบปลั๊ก (พลังงานเดี่ยว)',
+    2: 'ด่าน 2: สมาร์ททีวีเปลี่ยนพลังงานได้หลายอย่าง',
+    3: 'ด่าน 3: ฝนตกผ้าไม่แห้ง! เลือกเครื่องใช้ไฟฟ้า'
+  };
+  const scenarios = {
+    1: '🔬 <strong>ทาย → ดู → อธิบาย:</strong> ไฟฟ้าถูกเปลี่ยนเป็นพลังงานอะไรในพัดลม เตารีด และโคมไฟ? <em>(ทายให้ครบ 3 ชิ้นก่อน ปุ่มเสียบปลั๊กถึงจะทำงาน)</em>',
+    2: '📺 <strong>สมาร์ททีวี</strong> เปลี่ยนไฟฟ้าเป็นพลังงานอะไรได้บ้าง? เลือกได้มากกว่า 1 อย่าง แล้วกดเปิดทีวีทดสอบ',
+    3: '🌧️ <strong>ฝนตกผ้าไม่แห้ง!</strong> อยากได้ทั้ง <strong>ลมเป่า (กล)</strong> และ <strong>ความร้อน</strong> พร้อมกัน เลือกเครื่องใช้ไฟฟ้าที่เหมาะที่สุด แล้วกดทดสอบ'
+  };
+  setStageHeader('วิทยาศาสตร์ ป.3 • พลังงานไฟฟ้า', 'bg-emerald-100 text-emerald-700', titles[step], scenarios[step]);
+
+  let html = '';
+  if (step === 1) {
+    const count = Object.keys(st.predictions).length;
+    html = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${S2_APPLIANCES.map(a => {
+      const pred = st.predictions[a.id];
+      const ok = pred === a.truth;
+      return `<div class="border-2 rounded-2xl p-3 flex flex-col items-center gap-2 ${st.tested ? (ok ? 'border-emerald-400 bg-emerald-50' : 'border-amber-400 bg-amber-50') : 'border-slate-200 bg-white'}">
+        ${applianceSVG(a.id, st.tested)}
+        <div class="font-bold text-slate-800">${a.name}</div>
+        ${st.tested
+          ? `<div class="text-xs font-bold text-center">${ok ? '✅ ทายถูก' : '🔄 ทายไม่ตรง'}<br>ผลจริง: ${energyChip(a.truth)}</div>`
+          : `<div class="flex flex-wrap gap-1 justify-center">${['mech', 'heat', 'light'].map(k => `<button onclick="predictEnergy('${a.id}', '${k}')" aria-pressed="${pred === k}" class="px-2 py-1.5 rounded-xl text-xs font-bold border-2 ${pred === k ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'}">${energyChip(k)}</button>`).join('')}</div>`}
+      </div>`;
+    }).join('')}</div>
+    <div class="flex justify-between items-center pt-2">
+      <span class="text-sm font-semibold text-slate-600">ทายแล้ว ${count} / 3 ชิ้น</span>
+      ${st.tested
+        ? '<button onclick="retryEnergy1()" class="touch-btn px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold">🔁 ทายใหม่อีกครั้ง</button>'
+        : `<button onclick="runEnergyTest1()" ${count < 3 ? 'disabled' : ''} class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-lg shadow-sm">⚡ เสียบปลั๊กทดสอบ!</button>`}
+    </div>`;
+  } else if (step === 2) {
+    html = `<div class="flex flex-col sm:flex-row items-center justify-center gap-5">
+      <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 flex flex-col items-center">${applianceSVG('tv', st.tested)}<div class="font-bold">สมาร์ททีวี</div></div>
+      <div class="flex flex-wrap gap-2 justify-center max-w-sm" role="group" aria-label="เลือกพลังงานที่ทีวีเปลี่ยนได้">
+        ${['light', 'sound', 'mech', 'heat'].map(k => `<button onclick="toggleEnergy2('${k}')" aria-pressed="${st.picked.includes(k)}" class="touch-btn px-4 py-2.5 rounded-2xl font-bold border-2 ${st.picked.includes(k) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">${energyChip(k)}</button>`).join('')}
+      </div></div>
+      <div class="flex justify-end pt-2"><button onclick="runTvTest()" ${st.picked.length === 0 ? 'disabled' : ''} class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-lg shadow-sm">📺 เปิดทีวีทดสอบ!</button></div>`;
+  } else {
+    const opts = [{ id: 'lamp', name: 'โคมไฟ' }, { id: 'speaker', name: 'ลำโพง' }, { id: 'dryer', name: 'เครื่องเป่าผม' }];
+    html = `<div class="grid grid-cols-3 gap-3">${opts.map(o => `
+      <button onclick="chooseAppliance3('${o.id}')" aria-pressed="${st.choice === o.id}" class="touch-btn border-2 rounded-2xl p-3 flex flex-col items-center gap-1 ${st.choice === o.id ? 'border-emerald-500 bg-emerald-50 ring-4 ring-emerald-200' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+        ${applianceSVG(o.id, st.tested && st.choice === o.id)}<span class="font-bold text-slate-800">${o.name}</span></button>`).join('')}</div>
+      <div class="flex justify-end"><button onclick="testAppliance3()" ${!st.choice ? 'disabled' : ''} class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-lg shadow-sm">⚡ เปิดทดสอบ!</button></div>
+      ${st.partA && !st.solved ? `<div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+        <p class="font-bold text-indigo-900">🧠 คำถามสรุป: ทำไมเปิดหลอดไฟไว้นานๆ พอเอามือเข้าใกล้ถึงรู้สึกอุ่น?</p>
+        <div class="flex flex-col gap-2">
+          <button onclick="answerBulb('light_only')" class="touch-btn px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold">ก) ไฟฟ้าเปลี่ยนเป็นแสงอย่างเดียว ความอุ่นมาจากอากาศในห้อง</button>
+          <button onclick="answerBulb('light_and_heat')" class="touch-btn px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold">ข) ไฟฟ้าเปลี่ยนเป็นแสง และมีพลังงานความร้อนเกิดขึ้นด้วย</button>
+          <button onclick="answerBulb('mech')" class="touch-btn px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold">ค) ไฟฟ้าทำให้หลอดไฟสั่นจนอุ่น</button>
+        </div></div>` : ''}`;
+  }
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (st.solved) {
+    completeCurrentStep({
+      1: 'ยอดเยี่ยม! พัดลมเปลี่ยนไฟฟ้าเป็นพลังงานกล เตารีดเป็นความร้อน และโคมไฟเป็นแสง',
+      2: 'เก่งมาก! เครื่องใช้ไฟฟ้า 1 ชิ้นเปลี่ยนไฟฟ้าเป็นพลังงานได้หลายรูปพร้อมกัน เช่น ทีวีให้ทั้งแสงและเสียง',
+      3: 'สุดยอด! เครื่องเป่าผมให้ทั้งลม (พลังงานกล) และความร้อน ส่วนหลอดไฟให้แสงและมีความร้อนเกิดขึ้นด้วย'
+    }[step]);
+  }
+}
+
+function predictEnergy(id, kind) {
+  playTone('click');
+  appState.stageState.science2[1].predictions[id] = kind;
+  saveState(); renderScience2Stage();
+}
+
+function runEnergyTest1() {
+  const st = appState.stageState.science2[1];
+  st.tested = true;
+  const wrong = S2_APPLIANCES.filter(a => st.predictions[a.id] !== a.truth);
+  if (!wrong.length) { playTone('success'); st.solved = true; saveState(); renderScience2Stage(); return; }
+  saveState(); renderScience2Stage();
+  wrongMove('science', 1, 'heat_vs_wind_confusion', `ทายไม่ตรงผลจริง: ${wrong.map(a => `${a.name}→${st.predictions[a.id]}`).join(', ')}`);
+}
+
+function retryEnergy1() {
+  playTone('click');
+  appState.stageState.science2[1].tested = false;
+  saveState(); renderScience2Stage();
+}
+
+function toggleEnergy2(k) {
+  playTone('click');
+  const st = appState.stageState.science2[2];
+  const at = st.picked.indexOf(k);
+  if (at >= 0) st.picked.splice(at, 1); else st.picked.push(k);
+  st.tested = false;
+  saveState(); renderScience2Stage();
+}
+
+function runTvTest() {
+  const st = appState.stageState.science2[2];
+  st.tested = true;
+  const sel = [...st.picked].sort().join(',');
+  if (sel === 'light,sound') { playTone('success'); st.solved = true; saveState(); renderScience2Stage(); return; }
+  saveState(); renderScience2Stage();
+  const missingOnly = st.picked.every(k => k === 'light' || k === 'sound');
+  wrongMove('science', 2, missingOnly ? 'energy_single_form_only' : 'heat_vs_wind_confusion', `เลือกพลังงานของทีวี: [${st.picked.join(',')}]`);
+}
+
+function chooseAppliance3(id) {
+  playTone('click');
+  const st = appState.stageState.science2[3];
+  st.choice = id; st.tested = false;
+  saveState(); renderScience2Stage();
+}
+
+function testAppliance3() {
+  const st = appState.stageState.science2[3];
+  st.tested = true;
+  if (st.choice === 'dryer') { playTone('success'); st.partA = true; saveState(); renderScience2Stage(); return; }
+  saveState(); renderScience2Stage();
+  wrongMove('science', 3, 'energy_single_form_only', `เลือก ${st.choice} ซึ่งให้พลังงานแค่อย่างเดียว แต่โจทย์ต้องการทั้งลมและความร้อน`);
+}
+
+function answerBulb(choice) {
+  const st = appState.stageState.science2[3];
+  if (choice === 'light_and_heat') { st.solved = true; saveState(); renderScience2Stage(); return; }
+  wrongMove('science', 3, 'bulb_only_light_misconception', `ตอบว่า ${choice} ทั้งที่หลอดไฟให้ความร้อนด้วย`);
+}
+
+/* ============================================================================
+   7E. ENGLISH LESSON 2 — SUNNY CAFÉ ORDERING
+============================================================================ */
+const EN2_ITEMS = {
+  1: [
+    { id: 'apple', emoji: '🍎', answer: 'an', options: ['a', 'an'] },
+    { id: 'sandwich', emoji: '🥪', answer: 'a', options: ['a', 'an'] },
+    { id: 'egg', emoji: '🥚', answer: 'an', options: ['a', 'an'] }
+  ],
+  2: [
+    { id: 'banana', emoji: '🍌', answer: 'a', options: ['a', 'an', 'some'] },
+    { id: 'milk', emoji: '🥛', answer: 'some', options: ['a', 'an', 'some'] },
+    { id: 'cookies', emoji: '🍪🍪🍪🍪', answer: 'some', options: ['a', 'an', 'some'] }
+  ]
+};
+// Shuffled on purpose: contains a duplicate "a" and a decoy "an" (tracked by index, not by text)
+const EN2_BANK = ['some', 'an', 'a', 'please.', "I'd like", 'orange juice,', 'and', 'a', 'sandwich'];
+const EN2_TARGET = "I'd like a sandwich and some orange juice, please.";
+
+function getCafeSentence() {
+  return appState.stageState.english2[3].chosenIdx.map(i => EN2_BANK[i]).join(' ');
+}
+
+function renderEnglish2Stage() {
+  const step = curStep('english');
+  const st = appState.stageState.english2[step];
+  const titles = {
+    1: 'ด่าน 1: a หรือ an? ฟังเสียงต้นคำ',
+    2: 'ด่าน 2: a / an / some ให้ตรงกับภาพ',
+    3: 'ด่าน 3: สั่งอาหารด้วยประโยคของหนู'
+  };
+  const hints = {
+    1: 'กดปุ่ม 🔊 ฟังชื่ออาหาร แล้วเลือกว่าหน้าคำนี้ใช้ <strong>a</strong> หรือ <strong>an</strong>',
+    2: 'ดูภาพให้ดีว่ามีกี่ชิ้น/เป็นอะไร แล้วเลือก <strong>a</strong>, <strong>an</strong> หรือ <strong>some</strong>',
+    3: 'ลูกค้าคิดถึง <strong>แซนด์วิช 1 ชิ้น 🥪 และน้ำส้ม 🍊</strong> ต่อประโยคสั่งอาหารสุภาพ แล้วกดฟังก่อนตรวจ'
+  };
+  setStageHeader('ภาษาอังกฤษ ป.3 • Sunny Café', 'bg-amber-100 text-amber-800', titles[step], `<div class="flex items-center gap-3"><span class="text-3xl" aria-hidden="true">☕</span><p class="text-base">${hints[step]}</p></div>`);
+
+  let html = '';
+  if (step <= 2) {
+    const items = EN2_ITEMS[step];
+    html = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${items.map(it => {
+      const ans = st.answers[it.id];
+      return `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 flex flex-col items-center gap-2">
+        <div class="text-4xl" role="img" aria-label="${it.id}">${it.emoji}</div>
+        <div class="font-bold text-lg text-slate-800"><span class="inline-block min-w-[48px] border-b-4 border-amber-400 text-center text-amber-700">${ans || '&nbsp;'}</span> ${it.id}</div>
+        <button onclick="speakEnglish('${it.id}')" aria-label="ฟังเสียงคำว่า ${it.id}" class="touch-btn px-3 py-1.5 rounded-xl bg-white border-2 border-amber-300 font-bold text-sm">🔊 ฟัง</button>
+        <div class="flex gap-1.5">${it.options.map(o => `<button onclick="chooseArticle('${it.id}', '${o}')" aria-pressed="${ans === o}" class="touch-btn px-4 py-2 rounded-xl font-bold border-2 ${ans === o ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-100'}">${o}</button>`).join('')}</div>
+      </div>`;
+    }).join('')}</div>
+    <div class="flex justify-end pt-2"><button onclick="checkArticles()" class="touch-btn px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button></div>`;
+  } else {
+    html = `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center gap-3"><span class="text-4xl" aria-hidden="true">🥪 + 🍊</span><span class="text-sm text-slate-600">ภาพในความคิดของลูกค้า</span>
+        <button onclick="clearCafeBlocks()" class="ml-auto text-xs px-3 py-1 bg-white border border-amber-300 rounded-xl font-semibold text-amber-800 hover:bg-amber-100">ล้างประโยค</button></div>
+      <div class="min-h-[58px] bg-white border-2 border-dashed border-amber-400 rounded-2xl p-2 flex flex-wrap gap-2 items-center" aria-label="ประโยคที่ต่อไว้">
+        ${st.chosenIdx.length > 0
+          ? st.chosenIdx.map((bi, i) => `<button onclick="removeCafeBlock(${i})" aria-label="เอาคำว่า ${EN2_BANK[bi]} ออก" class="px-3.5 py-2 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600">${EN2_BANK[bi]}</button>`).join('')
+          : '<span class="text-slate-400 text-sm px-2">คลิกคำศัพท์ด้านล่างเพื่อเรียงเป็นประโยค...</span>'}
+      </div>
+      <div class="flex flex-wrap gap-2">${EN2_BANK.map((w, bi) => `<button onclick="addCafeBlock(${bi})" ${st.chosenIdx.includes(bi) ? 'disabled' : ''} class="touch-btn px-4 py-2 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-amber-100 disabled:opacity-35">${w}</button>`).join('')}</div>
+      <div class="flex justify-between items-center pt-1">
+        <button onclick="speakEnglish(getCafeSentence())" class="touch-btn px-4 py-2 bg-white border-2 border-amber-400 text-amber-900 font-bold rounded-2xl">🔊 ฟังประโยคที่แต่ง</button>
+        <button onclick="checkCafeStep3()" class="touch-btn px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm">ตรวจประโยค ✓</button>
+      </div></div>`;
+  }
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (st.solved) {
+    completeCurrentStep({
+      1: 'เก่งมาก! ใช้ an เมื่อคำขึ้นต้นด้วยเสียงสระ (an apple, an egg) และใช้ a กับเสียงอื่น (a sandwich)',
+      2: 'เยี่ยม! a/an ใช้กับของที่นับได้ 1 ชิ้น ส่วน some ใช้กับของที่นับไม่ได้ (milk) หรือมีหลายชิ้น (cookies)',
+      3: "สุดยอด! \"I'd like a sandwich and some orange juice, please.\" คือประโยคสั่งอาหารที่สุภาพ"
+    }[step]);
+  }
+}
+
+function chooseArticle(id, val) {
+  playTone('click');
+  appState.stageState.english2[curStep('english')].answers[id] = val;
+  saveState(); renderEnglish2Stage();
+}
+
+function checkArticles() {
+  const step = curStep('english');
+  const st = appState.stageState.english2[step];
+  const items = EN2_ITEMS[step];
+  if (!items.every(it => st.answers[it.id])) {
+    playTone('nudge');
+    addTutorMessage('ai', 'เลือกให้ครบทุกช่องก่อนน้า แล้วค่อยกดตรวจ ✨');
+    return;
+  }
+  const wrong = items.filter(it => st.answers[it.id] !== it.answer);
+  if (!wrong.length) { st.solved = true; saveState(); renderEnglish2Stage(); return; }
+  const w = wrong[0];
+  let tag = 'confuse_a_an_sound';
+  if (step === 2 && (w.id !== 'banana' || st.answers[w.id] === 'some')) tag = 'use_a_with_uncountable_or_plural';
+  wrongMove('english', step, tag, `เลือก "${st.answers[w.id]} ${w.id}" แต่ควรเป็น "${w.answer} ${w.id}"`);
+}
+
+function addCafeBlock(bi) {
+  playTone('click');
+  const st = appState.stageState.english2[3];
+  if (!st.chosenIdx.includes(bi)) { st.chosenIdx.push(bi); saveState(); renderEnglish2Stage(); }
+}
+function removeCafeBlock(i) {
+  playTone('click');
+  appState.stageState.english2[3].chosenIdx.splice(i, 1);
+  saveState(); renderEnglish2Stage();
+}
+function clearCafeBlocks() {
+  playTone('click');
+  appState.stageState.english2[3].chosenIdx = [];
+  saveState(); renderEnglish2Stage();
+}
+function checkCafeStep3() {
+  const st = appState.stageState.english2[3];
+  const sentence = getCafeSentence();
+  if (sentence === EN2_TARGET) {
+    st.solved = true; saveState(); speakEnglish(sentence); renderEnglish2Stage();
+  } else {
+    wrongMove('english', 3, 'café_order_structure', `ต่อประโยคได้ว่า "${sentence}"`);
+  }
+}
+
+/* ============================================================================
+   8. MODALS & UTILITIES
+============================================================================ */
+function openModal(id) {
+  playTone('click');
+  if (id === 'json-modal') {
+    const cleanCopy = JSON.parse(JSON.stringify(appState));
+    if (cleanCopy.apiConfig.apiKey) cleanCopy.apiConfig.apiKey = '***HIDDEN***';
+    document.getElementById('json-preview').textContent = JSON.stringify(cleanCopy, null, 2);
+  } else if (id === 'api-modal') {
+    document.getElementById('api-endpoint').value = appState.apiConfig.endpoint || '';
+    document.getElementById('api-model').value = appState.apiConfig.model || '';
+    document.getElementById('api-key').value = appState.apiConfig.apiKey || '';
+  }
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+function copyJsonState() {
+  const txt = document.getElementById('json-preview').textContent;
+  navigator.clipboard.writeText(txt).then(() => alert('คัดลอก JSON State เรียบร้อยแล้ว!'));
+}
+
+function saveApiSettings() {
+  appState.apiConfig.endpoint = document.getElementById('api-endpoint').value.trim();
+  appState.apiConfig.model = document.getElementById('api-model').value.trim();
+  appState.apiConfig.apiKey = document.getElementById('api-key').value.trim();
+  saveState();
+  closeModal('api-modal');
+  renderAll();
+  addTutorMessage('ai', isLlmMode()
+    ? 'เชื่อมต่อโหมด AI API เรียบร้อยแล้วจ้า! ลองโต้ตอบกับพี่ม่อนได้เลย 🤖✨'
+    : 'ยังไม่ได้ใส่ Endpoint หรือ API Key ครบ พี่ม่อนเลยใช้โหมดออฟไลน์ต่อนะ ✨');
+}
+
+function applyApiPreset(name) {
+  playTone('click');
+  const preset = API_PRESETS[name];
+  if (!preset) return;
+  document.getElementById('api-endpoint').value = preset.endpoint;
+  document.getElementById('api-model').value = preset.model;
+  document.getElementById('api-key').focus();
+}
+
+function clearApiSettings() {
+  appState.apiConfig = { endpoint: '', model: '', apiKey: '' };
+  saveState();
+  closeModal('api-modal');
+  renderAll();
+}
+
+function resetAllProgress() {
+  if (!confirm('ต้องการล้างข้อมูลและเริ่มภารกิจใหม่ทั้งหมดใช่ไหม?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  appState = createInitialState();
+  saveState();
+  closeModal('json-modal');
+  renderAll();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  ['json-modal', 'api-modal'].forEach(id => closeModal(id));
+});
+
+// Boot Application
+renderAll();
+</script>
+</body>
+</html>
