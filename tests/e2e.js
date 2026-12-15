@@ -4,7 +4,7 @@
  *
  *   node tests/e2e.js
  *
- * Plays all 18 stages (3 subjects x 2 lessons x 3 stages) through real DOM clicks,
+ * Plays all 27 stages (3 subjects x 3 lessons x 3 stages) through real DOM clicks,
  * taking a wrong path first on every stage, and checks stars, mastery, misconception
  * tags, localStorage migration from the old single-lesson state, the AI settings
  * modal, Escape-to-close and that no JS / console errors occur.
@@ -55,7 +55,8 @@ function pageTest() {
   const next = () => click('goNextStep()', $('insight-banner'));
   const guard = (name, fn) => { try { fn(); } catch (e) { R.push('FAIL ' + name + ' EXC ' + e.message); } };
   const wrong = (label, tag) => ok(label + ' -> ' + tag, lastTag() === tag && !banner());
-  const done = (label, n) => { ok(label + ' banner', banner()); ok(label + ' stars=' + n, stars() === n); };
+  let exp = 0;
+  const done = label => { exp++; ok(label + ' banner', banner()); ok(label + ' stars=' + exp, stars() === exp); };
   const where = (sub, lesson, step) => appState.sessionState.activeSubject === sub && curLesson(sub) === lesson && curStep(sub) === step;
   const fresh = () => { localStorage.clear(); appState = createInitialState(); saveState(); renderAll(); };
 
@@ -91,6 +92,31 @@ function pageTest() {
     fresh();
   });
 
+
+  guard('migration v2 (18 stars)', () => {
+    const v2 = createInitialState();
+    ['math', 'science', 'english'].forEach(sub => { delete v2.sessionState.steps[sub][3]; v2.sessionState.activeLessons[sub] = 2; });
+    delete v2.stageState.math3; delete v2.stageState.science3; delete v2.stageState.english3;
+    ['math_time_elapsed', 'science_earth_sun_daynight', 'english_daily_routine_time'].forEach(k => delete v2.learningAnalytics.conceptMastery[k]);
+    const keys = [];
+    ['math', 'science', 'english'].forEach(sub => [1, 2].forEach(l => [1, 2, 3].forEach(k => keys.push(l === 1 ? `${sub}_${k}` : `${sub}${l}_${k}`))));
+    v2.studentProfile.completedSteps = keys; v2.studentProfile.starsEarned = 18;
+    Object.keys(v2.learningAnalytics.conceptMastery).forEach(k => { v2.learningAnalytics.conceptMastery[k] = 'mastered'; });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(v2));
+    appState = loadState(); renderAll();
+    ok('migrate v2: 18 stars and 18 keys kept', stars() === 18 && appState.studentProfile.completedSteps.length === 18);
+    ok('migrate v2: lesson-3 steps added (=1)', ['math', 'science', 'english'].every(sub => appState.sessionState.steps[sub][3] === 1));
+    ok('migrate v2: lesson-3 stage state created', !!appState.stageState.math3 && !!appState.stageState.science3 && !!appState.stageState.english3);
+    ok('migrate v2: new mastery keys added as not_started, old kept mastered', appState.learningAnalytics.conceptMastery.math_time_elapsed === 'not_started' &&
+      appState.learningAnalytics.conceptMastery.science_earth_sun_daynight === 'not_started' &&
+      appState.learningAnalytics.conceptMastery.english_daily_routine_time === 'not_started' &&
+      appState.learningAnalytics.conceptMastery.math_fractions_equivalence === 'mastered');
+    ok('migrate v2: active lesson 2 kept and renders', where('math', 2, 1));
+    ['math', 'science', 'english'].forEach(sub => { switchSubject(sub); click("switchLesson('" + sub + "', 3)"); });
+    ok('migrate v2: lesson 3 of every subject opens without error', where('english', 3, 1));
+    fresh();
+  });
+
   /* ================= B. LESSON 1 (9 stages) ================= */
   guard('M1-1', () => {
     ok('start on math L1 step1', where('math', 1, 1));
@@ -98,7 +124,7 @@ function pageTest() {
     click('adjustMathBox(0, 1)'); click('checkMathStep'); wrong('M1-1 unequal', 'division_unequal_groups');
     click('resetMathStep');
     for (let i = 0; i < 4; i++) for (let b = 0; b < 3; b++) click(`adjustMathBox(${b}, 1)`);
-    click('checkMathStep'); done('M1-1', 1); next();
+    click('checkMathStep'); done('M1-1'); next();
   });
   guard('M1-2', () => {
     ok('now math L1 step2', where('math', 1, 2));
@@ -107,13 +133,13 @@ function pageTest() {
     for (let b = 0; b < 4; b++) click(`adjustMathBox(${b}, 1)`);
     click('checkMathStep'); ok('M1-2 reflection shown', /คำถามชวนคิด/.test($('interactive-stage').textContent) && !banner());
     click('answerMathReflection(false)'); wrong('M1-2 reflection wrong', 'division_why_remainder');
-    click('answerMathReflection(true)'); done('M1-2', 2); next();
+    click('answerMathReflection(true)'); done('M1-2'); next();
   });
   guard('M1-3', () => {
     ok('now math L1 step3', where('math', 1, 3));
     click('checkMathStep'); wrong('M1-3 prefilled mistake', 'remainder_larger_than_divisor');
     for (let b = 0; b < 4; b++) click(`adjustMathBox(${b}, 1)`);
-    click('checkMathStep'); done('M1-3', 3);
+    click('checkMathStep'); done('M1-3');
     ok('M1-3 last-step button offers lesson 2', $('next-step-btn').textContent.includes('บทที่ 2'));
     next(); ok('M1 end -> math lesson 2 step 1', where('math', 2, 1));
   });
@@ -129,24 +155,67 @@ function pageTest() {
     click('setPizzaSlices(4)'); ok('M2-1 re-cut clears picks', appState.stageState.math2[1].picked.length === 0);
     click('togglePizzaSlice(0)'); click('togglePizzaSlice(1)'); click('checkMath2'); wrong('M2-1 only 2/4', 'fraction_denominator_confusion');
     click('togglePizzaSlice(1)'); ok('M2-1 click again un-picks', appState.stageState.math2[1].picked.length === 1);
-    click('togglePizzaSlice(1)'); click('togglePizzaSlice(2)'); click('checkMath2'); done('M2-1', 4); next();
+    click('togglePizzaSlice(1)'); click('togglePizzaSlice(2)'); click('checkMath2'); done('M2-1'); next();
   });
   guard('M2-2', () => {
     ok('now math L2 step2', where('math', 2, 2));
     ok('M2-2 two static pizzas (3 + 6 wedges)', document.querySelectorAll('#interactive-stage svg path').length === 9);
     click("answerPizzaCompare('B')"); wrong('M2-2 picks 1/6', 'larger_denominator_larger_piece');
     click("answerPizzaCompare('same')"); wrong('M2-2 picks same', 'larger_denominator_larger_piece');
-    click("answerPizzaCompare('A')"); done('M2-2', 5); next();
+    click("answerPizzaCompare('A')"); done('M2-2'); next();
   });
   guard('M2-3', () => {
     ok('now math L2 step3', where('math', 2, 3));
     click('checkMath2'); wrong('M2-3 nothing coloured', 'equivalent_fraction_mismatch');
     click('togglePizzaSlice(0)'); click('checkMath2'); wrong('M2-3 only 1/4', 'equivalent_fraction_mismatch');
     click('togglePizzaSlice(1)'); click('togglePizzaSlice(2)'); click('checkMath2'); wrong('M2-3 3/4', 'equivalent_fraction_mismatch');
-    click('togglePizzaSlice(2)'); click('checkMath2'); done('M2-3', 6);
+    click('togglePizzaSlice(2)'); click('checkMath2'); done('M2-3');
     ok('M2-3 math_fractions_equivalence mastered', appState.learningAnalytics.conceptMastery.math_fractions_equivalence === 'mastered');
-    ok('M2-3 last-step button = change subject', $('next-step-btn').textContent.includes('เปลี่ยนวิชา'));
-    next(); ok('M2 end -> science lesson 1 step 1', where('science', 1, 1));
+    ok('M2-3 last-step button offers lesson 3', $('next-step-btn').textContent.includes('บทที่ 3'));
+    next(); ok('M2 end -> math lesson 3 step 1', where('math', 3, 1));
+  });
+
+
+  /* ================= C2. MATH LESSON 3 (clock) ================= */
+  guard('M3-1', () => {
+    ok('M3-1 clock starts at 07:00 with digital shown', $('clock-digital') && $('clock-digital').textContent.includes('07:00'));
+    ok('M3-1 clock face has 60 ticks + 12 numerals', document.querySelectorAll('#interactive-stage svg line').length >= 62 && document.querySelectorAll('#interactive-stage svg text').length === 12);
+    const hand = c => parseFloat(document.querySelector('#interactive-stage .' + c).dataset.final);
+    ok('M3-1 at 07:00 hour hand=210deg, minute hand=2520deg(unwrapped)', hand('hand-h') === 210 && hand('hand-m') === 2520);
+    click('checkClock'); wrong('M3-1 not moved yet', 'clock_hour_hand_confusion');
+    click('adjustClock(30)'); click('adjustClock(5)'); click('checkClock'); wrong('M3-1 stops at 07:35', 'clock_hour_hand_confusion');
+    click('adjustClock(15)'); click('checkClock'); wrong('M3-1 overshoots to 07:50', 'clock_hour_hand_confusion');
+    click('adjustClock(-5)');
+    ok('M3-1 07:45 -> hour hand sits between 7 and 8 (232.5deg), minute hand at 9', hand('hand-h') === 232.5 && hand('hand-m') % 360 === 270 && $('clock-digital').textContent.includes('07:45'));
+    click('toggleDigital'); ok('M3-1 digital can be hidden', !$('clock-digital')); click('toggleDigital'); ok('M3-1 digital can be shown again', !!$('clock-digital'));
+    click('checkClock'); ok('M3-1 07:45 reached -> hour-hand question, no banner yet', /ตอน 07:45 น. เข็มสั้นชี้ตรงไหน/.test($('interactive-stage').textContent) && !banner());
+    click("answerClockHand('exact7')"); wrong('M3-1 hour hand exactly on 7', 'clock_hour_hand_confusion');
+    click("answerClockHand('between')"); done('M3-1'); next();
+  });
+  guard('M3-2', () => {
+    ok('now math L3 step2', where('math', 3, 2));
+    ok('M3-2 starts at locked 09:40', $('clock-digital').textContent.includes('09:40') && $('clock-elapsed').textContent === '0');
+    click('adjustClock(-5)'); ok('M3-2 cannot go before the start time', $('clock-digital').textContent.includes('09:40'));
+    click('checkClock'); wrong('M3-2 nothing moved', 'time_base100_confusion');
+    click('adjustClock(15)'); click('adjustClock(5)');
+    ok('M3-2 hand crossed 12: 10:00 and 20 minutes elapsed', $('clock-digital').textContent.includes('10:00') && $('clock-elapsed').textContent === '20');
+    click('checkClock'); wrong('M3-2 stops at 10:00 (20 min)', 'time_base100_confusion');
+    click('adjustClock(30)'); click('checkClock'); wrong('M3-2 overshoots to 10:30', 'time_base100_confusion');
+    [1, 2, 3].forEach(() => click('adjustClock(-5)')); ok('M3-2 shows 35 minutes at 10:15', $('clock-digital').textContent.includes('10:15') && $('clock-elapsed').textContent === '35');
+    click('checkClock'); done('M3-2'); next();
+  });
+  guard('M3-3', () => {
+    ok('now math L3 step3', where('math', 3, 3));
+    ok('M3-3 starts 13:20, digital hidden by default (read the hands)', !$('clock-digital') && $('clock-elapsed').textContent === '0');
+    ok('M3-3 answers hidden until the clock reaches 14:05', !document.querySelector('[onclick*="answerElapsed"]'));
+    click('adjustClock(30)'); click('adjustClock(15)');
+    ok('M3-3 elapsed counter = 45 and answers appear', $('clock-elapsed').textContent === '45' && document.querySelectorAll('[onclick*="answerElapsed"]').length === 3);
+    click('answerElapsed(85)'); wrong('M3-3 answers 85 (base-100 subtraction)', 'time_subtraction_base100');
+    click('answerElapsed(35)'); wrong('M3-3 answers 35', 'time_subtraction_base100');
+    click('answerElapsed(45)'); done('M3-3');
+    ok('M3-3 time_elapsed mastered', appState.learningAnalytics.conceptMastery.math_time_elapsed === 'mastered');
+    ok('M3-3 last-step button = change subject', $('next-step-btn').textContent.includes('เปลี่ยนวิชา'));
+    next(); ok('M3 end -> science lesson 1 step 1', where('science', 1, 1));
   });
 
   /* ================= D. SCIENCE LESSON 1 ================= */
@@ -156,18 +225,18 @@ function pageTest() {
     ids.forEach(id => click(`predictMagnet('${id}', '${['iron_nail', 'aluminum_can', 'paperclip', 'copper_coin'].includes(id) ? 'attract' : 'no'}')`));
     click('runMagnetExperiment'); wrong('S1-1 thought all metals magnetic', 'all_metals_magnetic');
     click('answerScience1Reflection(false)'); ok('S1-1 wrong reflection', !banner());
-    click('answerScience1Reflection(true)'); done('S1-1', 7); next();
+    click('answerScience1Reflection(true)'); done('S1-1'); next();
   });
   guard('S1-2', () => {
     ok('now science L1 step2', where('science', 1, 2));
     click("selectTestPole('N')"); click('testMysteryPole');
     click("guessMysteryPole('S')"); wrong('S1-2 wrong pole', 'like_poles_attract_confusion');
-    click("guessMysteryPole('N')"); done('S1-2', 8); next();
+    click("guessMysteryPole('N')"); done('S1-2'); next();
   });
   guard('S1-3', () => {
     ok('now science L1 step3', where('science', 1, 3));
     click('activateRoverMagnet'); ok('S1-3 wrong spot', !banner());
-    click('moveRover(1)'); click('activateRoverMagnet'); done('S1-3', 9);
+    click('moveRover(1)'); click('activateRoverMagnet'); done('S1-3');
     next(); ok('S1 end -> science lesson 2 step 1', where('science', 2, 1));
   });
 
@@ -179,14 +248,14 @@ function pageTest() {
     ok('S2-1 animation running after plug in', document.querySelectorAll('#interactive-stage .anim-spin').length === 1 && document.querySelectorAll('#interactive-stage .anim-steam').length === 1 && document.querySelectorAll('#interactive-stage .anim-glow').length >= 1);
     click('retryEnergy1'); ok('S2-1 retry re-opens predictions', appState.stageState.science2[1].tested === false);
     click("predictEnergy('fan', 'mech')"); click("predictEnergy('iron', 'heat')");
-    click('runEnergyTest1'); done('S2-1', 10); next();
+    click('runEnergyTest1'); done('S2-1'); next();
   });
   guard('S2-2', () => {
     ok('now science L2 step2', where('science', 2, 2));
     ok('S2-2 test disabled with no selection', [...document.querySelectorAll('#interactive-stage button')].find(b => (b.getAttribute('onclick') || '').includes('runTvTest')).disabled);
     click("toggleEnergy2('light')"); click('runTvTest'); wrong('S2-2 only light', 'energy_single_form_only');
     click("toggleEnergy2('sound')"); click("toggleEnergy2('heat')"); click('runTvTest'); wrong('S2-2 extra heat', 'heat_vs_wind_confusion');
-    click("toggleEnergy2('heat')"); click('runTvTest'); done('S2-2', 11); next();
+    click("toggleEnergy2('heat')"); click('runTvTest'); done('S2-2'); next();
   });
   guard('S2-3', () => {
     ok('now science L2 step3', where('science', 2, 3));
@@ -195,36 +264,65 @@ function pageTest() {
     click("chooseAppliance3('dryer')"); click('testAppliance3');
     ok('S2-3 dryer ok, reflection question appears', appState.stageState.science2[3].partA && /คำถามสรุป/.test($('interactive-stage').textContent) && !banner());
     click("answerBulb('light_only')"); wrong('S2-3 bulb only light', 'bulb_only_light_misconception');
-    click("answerBulb('light_and_heat')"); done('S2-3', 12);
+    click("answerBulb('light_and_heat')"); done('S2-3');
     ok('S2-3 science_energy_transformation mastered', appState.learningAnalytics.conceptMastery.science_energy_transformation === 'mastered');
-    next(); ok('S2 end -> english lesson 1 step 1', where('english', 1, 1));
+    next(); ok('S2 end -> science lesson 3 step 1', where('science', 3, 1));
+  });
+
+
+  /* ================= E2. SCIENCE LESSON 3 (sun, earth, directions) ================= */
+  guard('S3-1', () => {
+    ok('S3-1 earth model svg, pin starts in daytime', document.querySelectorAll('#interactive-stage svg').length >= 1 && $('earth-state').textContent.includes('กลางวัน'));
+    ok('S3-1 question hidden until the pin is in the night', !document.querySelector('[onclick*="answerDayNight"]'));
+    click('rotateEarth()'); click('rotateEarth()');
+    ok('S3-1 after 2 turns the pin is at night and the question shows', $('earth-state').textContent.includes('กลางคืน') && document.querySelectorAll('[onclick*="answerDayNight"]').length === 2);
+    click("answerDayNight('sun_moves')"); wrong('S3-1 sun moves around earth', 'sun_moves_around_earth');
+    click("answerDayNight('earth_spins')"); done('S3-1'); next();
+  });
+  guard('S3-2', () => {
+    ok('now science L3 step2', where('science', 3, 2));
+    const n = logN(); click('checkCompass'); ok('S3-2 empty compass is not graded', logN() === n && !banner());
+    click("pickDirection('front', 'W')"); click("pickDirection('back', 'E')"); click('checkCompass'); wrong('S3-2 swapped E/W', 'direction_east_west_swap');
+    click("pickDirection('front', 'E')"); click("pickDirection('back', 'S')"); click('checkCompass'); wrong('S3-2 back = south', 'direction_east_west_swap');
+    click("pickDirection('back', 'W')"); click('checkCompass'); done('S3-2'); next();
+  });
+  guard('S3-3', () => {
+    ok('now science L3 step3', where('science', 3, 3));
+    ok('S3-3 check disabled until the switch was tried', [...document.querySelectorAll('#interactive-stage button')].find(b => (b.getAttribute('onclick') || '').includes('checkSources')).disabled);
+    click('toggleSun'); ok('S3-3 sun off -> plant wilts, cold, no solar power', /เหี่ยวเฉา/.test($('interactive-stage').textContent) && /หนาวเย็น/.test($('interactive-stage').textContent) && /ไม่มีไฟฟ้า/.test($('interactive-stage').textContent));
+    click('toggleSun'); ok('S3-3 sun back on -> normal', /เติบโตดี/.test($('interactive-stage').textContent));
+    click("toggleSource('wind')"); click("toggleSource('water')"); click('checkSources'); wrong('S3-3 only wind+water', 'sun_importance_gap');
+    click("toggleSource('sun')"); click("toggleSource('rock')"); click('checkSources'); wrong('S3-3 includes a rock', 'sun_importance_gap');
+    click("toggleSource('rock')"); click('checkSources'); done('S3-3');
+    ok('S3-3 science_earth_sun_daynight mastered', appState.learningAnalytics.conceptMastery.science_earth_sun_daynight === 'mastered');
+    next(); ok('S3 end -> english lesson 1 step 1', where('english', 1, 1));
   });
 
   /* ================= F. ENGLISH LESSON 1 ================= */
   guard('E1-1', () => {
     click("selectMapPlace('hospital')"); wrong('E1-1 same side as bakery', 'confuse_opposite_next_to');
     click("selectMapPlace('park')"); wrong('E1-1 right row wrong column', 'vocab_context_gap');
-    click("selectMapPlace('school')"); done('E1-1', 13); next();
+    click("selectMapPlace('school')"); done('E1-1'); next();
   });
   guard('E1-2', () => {
     ok('now english L1 step2', where('english', 1, 2));
     click("selectMapPlace('library')"); wrong('E1-2 library', 'misunderstand_between');
-    click("selectMapPlace('park')"); done('E1-2', 14); next();
+    click("selectMapPlace('park')"); done('E1-2'); next();
   });
   guard('E1-3', () => {
     ok('now english L1 step3', where('english', 1, 3));
     [0, 1, 3, 5].forEach(i => click(`addSentenceBlock(${i})`)); click('checkEnglishStep3'); wrong('E1-3 opposite', 'confuse_opposite_next_to');
     click('clearSentenceBlocks'); [5, 2, 1, 0].forEach(i => click(`addSentenceBlock(${i})`)); click('checkEnglishStep3'); wrong('E1-3 bad order', 'english_sentence_order');
-    click('clearSentenceBlocks'); [0, 1, 2, 5].forEach(i => click(`addSentenceBlock(${i})`)); click('checkEnglishStep3'); done('E1-3', 15);
+    click('clearSentenceBlocks'); [0, 1, 2, 5].forEach(i => click(`addSentenceBlock(${i})`)); click('checkEnglishStep3'); done('E1-3');
     next(); ok('E1 end -> english lesson 2 step 1', where('english', 2, 1));
   });
 
   /* ================= G. ENGLISH LESSON 2 ================= */
   guard('E2-1', () => {
-    click('checkArticles'); ok('E2-1 incomplete answers are not graded', !banner() && stars() === 15);
+    click('checkArticles'); ok('E2-1 incomplete answers are not graded', !banner() && stars() === exp);
     click("chooseArticle('apple', 'a')"); click("chooseArticle('sandwich', 'a')"); click("chooseArticle('egg', 'an')");
     click('checkArticles'); wrong('E2-1 a apple', 'confuse_a_an_sound');
-    click("chooseArticle('apple', 'an')"); click('checkArticles'); done('E2-1', 16); next();
+    click("chooseArticle('apple', 'an')"); click('checkArticles'); done('E2-1'); next();
   });
   guard('E2-2', () => {
     ok('now english L2 step2', where('english', 2, 2));
@@ -232,7 +330,7 @@ function pageTest() {
     click('checkArticles'); wrong('E2-2 a milk / a cookies', 'use_a_with_uncountable_or_plural');
     click("chooseArticle('milk', 'some')"); click("chooseArticle('cookies', 'some')"); click("chooseArticle('banana', 'an')");
     click('checkArticles'); wrong('E2-2 an banana', 'confuse_a_an_sound');
-    click("chooseArticle('banana', 'a')"); click('checkArticles'); done('E2-2', 17); next();
+    click("chooseArticle('banana', 'a')"); click('checkArticles'); done('E2-2'); next();
   });
   guard('E2-3', () => {
     ok('now english L2 step3', where('english', 2, 3));
@@ -258,27 +356,71 @@ function pageTest() {
     [idx("I'd like")].forEach(add); add(a2); ['sandwich', 'and', 'some', 'orange juice,', 'please.'].forEach(w => add(idx(w)));
     ok('E2-3 listen button present', !![...document.querySelectorAll('#interactive-stage button')].find(b => (b.getAttribute('onclick') || '').includes('speakEnglish(getCafeSentence())')));
     ok('E2-3 built sentence matches', getCafeSentence() === EN2_TARGET);
-    click('checkCafeStep3'); done('E2-3', 18);
+    click('checkCafeStep3'); done('E2-3');
     ok('E2-3 english_contextual_ordering mastered', appState.learningAnalytics.conceptMastery.english_contextual_ordering === 'mastered');
-    next(); ok('E2 end -> rotated back to math', appState.sessionState.activeSubject === 'math');
+    next(); ok('E2 end -> english lesson 3 step 1', where('english', 3, 1));
+  });
+
+
+  /* ================= G2. ENGLISH LESSON 3 (daily routines) ================= */
+  guard('E3-1', () => {
+    ok('E3-1 three routine cards with sound + mini clocks', document.querySelectorAll('[onclick*="speakRoutine"]').length === 3 && document.querySelectorAll('#interactive-stage svg').length >= 9);
+    click('checkRoutine1'); ok('E3-1 incomplete answers are not graded', !banner());
+    click("chooseRoutineTime('wake', 390)"); click("chooseRoutineTime('school', 450)"); click("chooseRoutineTime('bed', 540)");
+    click('checkRoutine1'); wrong('E3-1 wake 06:30 instead of 06:00', 'routine_time_mismatch');
+    click("chooseRoutineTime('wake', 360)"); click("chooseRoutineTime('school', 420)"); click('checkRoutine1'); wrong('E3-1 school 07:00 instead of 07:30', 'routine_time_mismatch');
+    click("chooseRoutineTime('school', 450)"); click('checkRoutine1'); done('E3-1'); next();
+  });
+  guard('E3-2', () => {
+    ok('now english L3 step2', where('english', 3, 2));
+    ok('E3-2 question audio + 3 answer options with audio', !!document.querySelector('[onclick*="speakRoutine(\'q\')"]') && document.querySelectorAll('[onclick*="answerRoutine2"]').length === 3 && document.querySelectorAll('[onclick*="speakQ2"]').length === 3);
+    click("answerRoutine2('in')"); wrong('E3-2 "in four thirty"', 'time_preposition_in_at');
+    click("answerRoutine2('bed')"); wrong('E3-2 "go to bed"', 'routine_meaning_confusion');
+    click("answerRoutine2('ok')"); done('E3-2'); next();
+  });
+  guard('E3-3', () => {
+    ok('now english L3 step3', where('english', 3, 3));
+    const bank = EN3_BANK;
+    const idx = (w, skip = []) => bank.findIndex((x, i) => x === w && !skip.includes(i));
+    const add = i => click(`addRoutineBlock(${i})`);
+    ok('E3-3 word bank has decoys (in, dinner, eight) and a duplicate "at"', ['in', 'dinner', 'eight'].every(w => bank.includes(w)) && bank.filter(w => w === 'at').length === 2);
+    ['I eat', 'breakfast', 'in', 'seven', "o'clock."].forEach(w => add(idx(w)));
+    click('checkRoutine3'); wrong('E3-3 uses "in"', 'time_preposition_in_at');
+    click('clearRoutineBlocks');
+    ['breakfast', 'I eat', 'at', 'eight', "o'clock."].forEach(w => add(idx(w)));
+    click('checkRoutine3'); wrong('E3-3 bad order + eight', 'routine_sentence_order');
+    click('clearRoutineBlocks');
+    add(idx('at')); add(idx('at', [idx('at')]));
+    ok('E3-3 both "at" tiles usable (index tracking)', appState.stageState.english3[3].chosenIdx.length === 2 && document.querySelectorAll('#interactive-stage button[disabled]').length === 2);
+    click('clearRoutineBlocks');
+    const at2 = bank.lastIndexOf('at');
+    add(idx('I eat')); add(idx('breakfast')); add(at2); add(idx('seven')); add(idx("o'clock."));
+    ok('E3-3 listen button present', !![...document.querySelectorAll('#interactive-stage button')].find(b => (b.getAttribute('onclick') || '').includes('speakEnglish(getRoutineSentence())')));
+    ok('E3-3 built sentence matches (using the 2nd "at")', getRoutineSentence() === EN3_TARGET);
+    click('checkRoutine3'); done('E3-3');
+    ok('E3-3 english_daily_routine_time mastered', appState.learningAnalytics.conceptMastery.english_daily_routine_time === 'mastered');
+    next(); ok('E3 end -> rotated back to math', appState.sessionState.activeSubject === 'math');
   });
 
   /* ================= H. FINAL STATE ================= */
   guard('final', () => {
     const cs = appState.studentProfile.completedSteps;
-    ok('18 completed steps, no duplicates', cs.length === 18 && new Set(cs).size === 18);
-    ok('key format: lesson1 math_1, lesson2 math2_1', cs.includes('math_1') && cs.includes('math2_1') && cs.includes('science2_3') && cs.includes('english2_2'));
-    ok('stars = 18 and badge shows 18', stars() === 18 && $('stars-count').textContent === '18');
-    ok('all 6 mastery flags mastered', Object.keys(appState.learningAnalytics.conceptMastery).length === 6 && Object.values(appState.learningAnalytics.conceptMastery).every(v => v === 'mastered'));
+    ok('27 completed steps, no duplicates', cs.length === 27 && new Set(cs).size === 27);
+    ok('key format: lesson1 math_1, lesson2 math2_1', cs.includes('math_1') && cs.includes('math2_1') && cs.includes('science2_3') && cs.includes('english2_2') && cs.includes('math3_1') && cs.includes('science3_3') && cs.includes('english3_2'));
+    ok('stars = 27 and badge shows 27 (/27)', stars() === 27 && $('stars-count').textContent === '27' && $('stars-count').parentElement.textContent.includes('/27'));
+    ok('all 9 mastery flags mastered', Object.keys(appState.learningAnalytics.conceptMastery).length === 9 && Object.values(appState.learningAnalytics.conceptMastery).every(v => v === 'mastered'));
     const log = appState.learningAnalytics.misconceptionLog;
     ok('every misconception resolved', log.length > 0 && log.every(l => l.resolved));
     const NEW_TAGS = ['fraction_denominator_confusion', 'larger_denominator_larger_piece', 'equivalent_fraction_mismatch', 'heat_vs_wind_confusion', 'energy_single_form_only', 'bulb_only_light_misconception', 'confuse_a_an_sound', 'use_a_with_uncountable_or_plural', 'café_order_structure'];
-    ok('all 9 new misconception tags were triggered', NEW_TAGS.every(t => log.some(l => l.misconceptionTag === t && l.lesson === 2)));
-    ok('every new tag has 3 Socratic levels', NEW_TAGS.every(t => Array.isArray(SOCRATIC_RULES[t]) && SOCRATIC_RULES[t].length === 3));
-    ok('persisted to localStorage', JSON.parse(localStorage.getItem(STORAGE_KEY)).studentProfile.starsEarned === 18);
+    ok('all 9 lesson-2 misconception tags were triggered', NEW_TAGS.every(t => log.some(l => l.misconceptionTag === t && l.lesson === 2)));
+    const TAGS3 = ['clock_hour_hand_confusion', 'time_base100_confusion', 'time_subtraction_base100', 'sun_moves_around_earth', 'direction_east_west_swap', 'sun_importance_gap', 'routine_time_mismatch', 'time_preposition_in_at', 'routine_meaning_confusion', 'routine_sentence_order'];
+    ok('all 10 lesson-3 misconception tags were triggered', TAGS3.every(t => log.some(l => l.misconceptionTag === t && l.lesson === 3)));
+    ok('every new tag (lesson 2 + 3) has 3 Socratic levels', NEW_TAGS.concat(TAGS3).every(t => Array.isArray(SOCRATIC_RULES[t]) && SOCRATIC_RULES[t].length === 3));
+    ok('lesson-3 level 1-2 hints never spell out the final answer', ['time_base100_confusion', 'sun_moves_around_earth', 'direction_east_west_swap'].every(t => !/ตะวันออก \(E\) เพราะ|= 45|ไม่ใช่ 100 นาที ถ้า/.test(SOCRATIC_RULES[t][0])));
+    ok('persisted to localStorage', JSON.parse(localStorage.getItem(STORAGE_KEY)).studentProfile.starsEarned === 27);
     // reload round-trip keeps the state
     appState = loadState(); renderAll();
-    ok('reload keeps 18 stars and lesson positions', stars() === 18 && appState.sessionState.steps.science[2] === 3);
+    ok('reload keeps 27 stars and lesson positions', stars() === 27 && appState.sessionState.steps.science[2] === 3);
   });
 
   /* ================= I. LESSON SWITCHER ================= */
@@ -293,6 +435,21 @@ function pageTest() {
     click('goToStep(1)', $('step-dots').parentElement);
     ok('goToStep only moves the active lesson', curStep('math') === 1 && appState.sessionState.steps.math[1] === 3);
     ok('lesson 2 stage uses pizza svg', document.querySelectorAll('#interactive-stage svg').length >= 1);
+    const OBEC = {
+      math: ['ค 1.1 ป.3/7', 'ค 1.1 ป.3/3, ป.3/4', 'ค 2.1 ป.3/2'],
+      science: ['ว 2.2 ป.3/2–4', 'ว 2.3 ป.3/1', 'ว 3.1 ป.3/1–3, ว 2.3 ป.3/2'],
+      english: ['ต 1.1 ป.3/3–4, ต 1.3 ป.3/1', 'ต 1.2 ป.3/3–4', 'ต 1.1 ป.3/3–4, ต 1.2 ป.3/4, ต 3.1 ป.3/1']
+    };
+    Object.keys(OBEC).forEach(sub => {
+      switchSubject(sub);
+      ok(sub + ': lesson switcher has 3 buttons', document.querySelectorAll('#lesson-switcher button').length === 3);
+      OBEC[sub].forEach((code, i) => {
+        click(`switchLesson('${sub}', ${i + 1})`);
+        ok(`OBEC badge ${sub} lesson ${i + 1} = ${code}`, $('obec-badge').textContent === `อิง สพฐ. ${code}` && ($('obec-badge').getAttribute('aria-label') || '').includes(code));
+      });
+    });
+    switchSubject('math'); click("switchLesson('math', 2)");
+
   });
 
   /* ================= J. AI SETTINGS, ESCAPE, ARIA ================= */

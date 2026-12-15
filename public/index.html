@@ -115,7 +115,7 @@
       <!-- Utility Controls -->
       <div class="flex items-center gap-2">
         <div class="bg-amber-50 border-2 border-amber-200 px-3 py-1.5 rounded-2xl flex items-center gap-1.5 font-bold text-amber-700" title="ดาวความเข้าใจ">
-          <span>⭐</span><span id="stars-count">0</span><span class="text-xs font-semibold text-amber-700">/18</span>
+          <span>⭐</span><span id="stars-count">0</span><span class="text-xs font-semibold text-amber-700">/27</span>
         </div>
         <button onclick="toggleSound()" id="sound-btn" aria-label="เปิด/ปิดเสียงเอฟเฟกต์" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-lg" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊</button>
         <button onclick="openModal('json-modal')" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold" title="ดู State JSON สำหรับ Developer">📊 State</button>
@@ -135,6 +135,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <span id="stage-badge" class="inline-block text-xs font-bold px-3 py-1 rounded-full mb-1">วิชา</span>
+          <span id="obec-badge" class="inline-block text-xs font-semibold px-3 py-1 rounded-full mb-1 ml-1 bg-slate-100 text-slate-600 border border-slate-200"></span>
           <h2 id="stage-title" class="text-xl sm:text-2xl font-bold text-slate-800">ชื่อภารกิจ</h2>
         </div>
         <div class="flex items-center gap-2">
@@ -270,7 +271,7 @@ function createInitialState() {
     sessionState: {
       activeSubject: "math", // 'math' | 'science' | 'english'
       activeLessons: { math: 1, science: 1, english: 1 },
-      steps: { math: { 1: 1, 2: 1 }, science: { 1: 1, 2: 1 }, english: { 1: 1, 2: 1 } }, // steps[subject][lesson]
+      steps: { math: { 1: 1, 2: 1, 3: 1 }, science: { 1: 1, 2: 1, 3: 1 }, english: { 1: 1, 2: 1, 3: 1 } }, // steps[subject][lesson]
       attemptCountInCurrentStep: 0,
       soundEnabled: true
     },
@@ -321,6 +322,22 @@ function createInitialState() {
         1: { answers: {}, solved: false },
         2: { answers: {}, solved: false },
         3: { chosenIdx: [], solved: false }
+      },
+      // ---- Lesson 3 ----
+      math3: {
+        1: { t: 420, reached: false, solved: false, showDigital: true },
+        2: { t: 580, solved: false, showDigital: true },
+        3: { t: 800, answer: null, solved: false, showDigital: false }
+      },
+      science3: {
+        1: { rot: 0, nightReached: false, solved: false },
+        2: { front: null, back: null, solved: false },
+        3: { observed: false, sunOff: false, picked: [], solved: false }
+      },
+      english3: {
+        1: { answers: {}, solved: false },
+        2: { choice: null, solved: false },
+        3: { chosenIdx: [], solved: false }
       }
     },
     learningAnalytics: {
@@ -330,7 +347,10 @@ function createInitialState() {
         english_spatial_prepositions: "not_started",
         math_fractions_equivalence: "not_started",
         science_energy_transformation: "not_started",
-        english_contextual_ordering: "not_started"
+        english_contextual_ordering: "not_started",
+        math_time_elapsed: "not_started",
+        science_earth_sun_daynight: "not_started",
+        english_daily_routine_time: "not_started"
       },
       misconceptionLog: []
     },
@@ -559,6 +579,56 @@ const SOCRATIC_RULES = {
     "ประโยคสั่งอาหารเริ่มด้วย I'd like แล้วตามด้วยของที่ต้องการ แซนด์วิชมี 1 ชิ้น ส่วนน้ำส้มนับไม่ได้ ต้องใช้คำนำหน้าคนละแบบ แล้วจบด้วยคำสุภาพนะ ☕",
     "ลองเรียงแบบนี้: [I'd like] + [a/an] + [sandwich] + [and] + [some] + [orange juice,] + [please.] เลือกใช้ a หรือ an ให้ถูกตามเสียงของ sandwich ด้วยนะ 💡"
   ],
+  clock_hour_hand_confusion: [
+    "ลองดูเข็มสั้นให้ดีนะ ตอนเข็มยาวเดินไปได้ครึ่งทาง เข็มสั้นยังอยู่ตรงเลขเดิมเป๊ะๆ หรือขยับไปแล้วนะ? ⏰",
+    "เหมือนรถไฟสองขบวนที่วิ่งไปด้วยกัน พอเข็มยาวเดินผ่านไปหลายนาที เข็มสั้นก็ค่อยๆ ขยับตามไปทีละนิดเข้าใกล้เลขถัดไป ลองกด +5 ทีละครั้งแล้วสังเกตเข็มสั้นดูสิ 🚂",
+    "ลองทำทีละก้าว: เริ่มที่ 07:00 แล้วกด +15 นาทีสามครั้ง ดูว่าเข็มยาวชี้เลขอะไรและเข็มสั้นเคลื่อนจากเลข 7 ไปทางเลข 8 แค่ไหน เมื่อได้ 07:45 ให้กดตรวจ 💡"
+  ],
+  time_base100_confusion: [
+    "ลองนับตามเข็มยาวที่เดินรอบหน้าปัดดูสิ เข็มยาวเดินครบ 1 รอบใช้เวลากี่นาทีนะ? 🕐",
+    "เข็มยาวเดินครบ 1 รอบ = 1 ชั่วโมง = 60 นาที ไม่ใช่ 100 นาที ถ้าอยู่ที่ 09:40 แล้วอีกกี่นาทีถึง 10:00 นะ? 🤔",
+    "ทำทีละก้าว: จาก 09:40 กด +5 สี่ครั้ง (รวม 20 นาที) จะถึง 10:00 พอดี แล้วเหลืออีก 35 − 20 นาที ลองกดต่อให้ครบแล้วกดตรวจ 💡"
+  ],
+  time_subtraction_base100: [
+    "ลองให้เข็มยาวเดินจริงๆ จาก 13:20 ไปถึง 14:05 แล้วดูตัวเลขนาทีที่เดินไปแล้ว ตรงกับที่หนูตอบไหมนะ? 👀",
+    "อย่าเอาเลข 1405 ลบ 1320 นะ เพราะ 1 ชั่วโมงมี 60 นาที ไม่ใช่ 100 นาที ลองแบ่งเป็นสองช่วง: จาก 13:20 ไป 14:00 ก่อน แล้วค่อยไป 14:05 ⏳",
+    "13:20 ไป 14:00 ใช้ 40 นาที แล้วจาก 14:00 ไป 14:05 ใช้อีก 5 นาที เอามารวมกันจะได้กี่นาทีนะ ลองเลือกตัวเลือกใหม่ 💡"
+  ],
+  sun_moves_around_earth: [
+    "ลองดูแบบจำลองสิ ตอนกดหมุนโลก อะไรเป็นสิ่งที่ขยับ ดวงอาทิตย์หรือโลกนะ? 👀",
+    "ลองนึกว่าหนูยืนหมุนตัวอยู่หน้าไฟฉายที่ตั้งอยู่นิ่งๆ ตอนหันหน้าเข้าหาไฟฉายจะสว่าง ตอนหันหลังให้จะมืด ไฟฉายขยับไหมนะ? 🔦",
+    "ดวงอาทิตย์ตั้งอยู่กับที่ ส่วนโลกหมุนรอบตัวเอง ด้านที่หันหาดวงอาทิตย์เป็นกลางวัน ด้านที่หันออกเป็นกลางคืน ลองเลือกใหม่นะ 💡"
+  ],
+  direction_east_west_swap: [
+    "ลองนึกถึงตอนเช้า ดวงอาทิตย์โผล่ขึ้นมาจากทิศไหนนะ และน้องต้นกล้าหันหน้าไปทางไหน? 🌅",
+    "จำง่ายๆ: ดวงอาทิตย์ขึ้นทางทิศตะวันออก (East) ถ้าหันหน้าเข้าหาดวงอาทิตย์ที่กำลังขึ้น หน้าเราก็คือทิศนั้น แล้วด้านหลังเราจะเป็นทิศตรงข้ามนะ 🧭",
+    "ด้านหน้า = ทิศตะวันออก (E) เพราะดวงอาทิตย์ขึ้นทางนี้ ด้านหลัง = ทิศตะวันตก (W) ซึ่งดวงอาทิตย์ตกทางนั้น ลองเลือกใหม่ดูนะ 💡"
+  ],
+  sun_importance_gap: [
+    "ลองสังเกตตอนปิดดวงอาทิตย์ พืช ความอบอุ่น และแผงโซลาร์เซลล์เปลี่ยนไปยังไงบ้างนะ? 🌱",
+    "กังหันลมหมุนได้เพราะลม เขื่อนผลิตไฟฟ้าจากน้ำที่ไหล และแผงโซลาร์เซลล์ใช้แสงอาทิตย์ ลองนึกถึงของที่หนูเลือกว่าช่วยผลิตไฟฟ้าได้จริงไหม ⚡",
+    "แหล่งพลังงานธรรมชาติที่ใช้ผลิตไฟฟ้าได้ในโจทย์นี้มี 3 อย่าง คือ ลม น้ำ และแสงอาทิตย์ ส่วนก้อนหินกับช้อนไม้ผลิตไฟฟ้าเองไม่ได้ ลองเลือกใหม่ 💡"
+  ],
+  routine_time_mismatch: [
+    "กดปุ่ม 🔊 ฟังอีกครั้ง แล้วตั้งใจฟังตัวเลขที่ได้ยินนะ ตรงกับเวลาที่หนูเลือกไหม? 👂",
+    "o'clock คือเวลาตรงๆ เข็มยาวชี้เลข 12 ส่วน thirty คือครึ่งชั่วโมง เข็มยาวชี้เลข 6 ลองดูเข็มยาวของนาฬิกาแต่ละเรือนเทียบกัน ⏰",
+    "ฟังทีละประโยค: six o'clock = เข็มยาวเลข 12 เข็มสั้นเลข 6, seven thirty = เข็มยาวเลข 6 เข็มสั้นอยู่กลางระหว่าง 7 กับ 8, nine o'clock = เข็มสั้นเลข 9 ลองเลือกใหม่นะ 💡"
+  ],
+  time_preposition_in_at: [
+    "ลองอ่านประโยคออกเสียงดูสิ ตรงหน้าเวลา (เช่น four thirty, seven o'clock) ฟังแล้วเหมือนเราใช้คำเชื่อมถูกไหมนะ? 👂",
+    "เวลาบอกจุดเวลาบนนาฬิกา เราใช้ at เสมอ เช่น at six o'clock ส่วน in เอาไว้ใช้กับช่วงเวลายาวๆ เช่น in the morning ลองเปลี่ยนคำเชื่อมดูนะ ⏰",
+    "เปลี่ยนจาก in เป็น at แล้วอ่านใหม่: ... at four thirty / ... at seven o'clock ลองเลือกหรือต่อประโยคใหม่เลย 💡"
+  ],
+  routine_meaning_confusion: [
+    "ดูภาพให้ดีสิ เด็กในภาพกำลังทำอะไรอยู่นะ ตรงกับประโยคที่หนูเลือกไหม? ✏️",
+    "ในภาพมีสมุดกับหนังสือ เด็กกำลังทำการบ้านอยู่ ไม่ได้เข้านอนเลย ลองกดฟังประโยคทั้งสามแล้วดูว่าประโยคไหนพูดถึงการบ้าน 📚",
+    "ประโยคที่พูดถึงการบ้านต้องมีคำว่า do my homework ลองหาประโยคนั้นแล้วดูคำเชื่อมเวลาด้วยนะ 💡"
+  ],
+  routine_sentence_order: [
+    "ลองกดฟังประโยคที่หนูต่อไว้ ฟังแล้วเป็นประโยคที่บอกว่าเด็กคนนี้ทำอะไรตอนกี่โมงหรือเปล่า? 👂",
+    "ประโยคกิจวัตรเรียงแบบนี้: ใครทำอะไร + at + เวลา คำไหนบอกว่ากำลังกินอะไร และเวลาที่เห็นในนาฬิกาคือกี่โมงนะ 🍳",
+    "ลองเรียงแบบนี้: [I eat] + [breakfast] + [at] + [seven] + [o'clock.] อย่าลืมว่านาฬิกาในภาพคือ 7:00 ไม่ใช่ eight 💡"
+  ],
   general_hint: [
     "ลองสังเกตสิ่งที่อยู่ตรงหน้าจอทีละส่วนดูนะ พี่ม่อนเอาใจช่วยอยู่!",
     "ไม่เป็นไรเลยถ้ายังไม่แน่ใจ ลองกดทดลองดูก่อน ผิดก็แค่ลองใหม่ นักวิทยาศาสตร์เก่งๆ ก็ลองผิดลองถูกแบบนี้แหละ! ✨"
@@ -593,6 +663,11 @@ function logMisconception(subject, step, tag, actionDesc) {
 }
 
 function buildSystemPrompt(subject, tag, actionDesc) {
+  const goalMap3 = {
+    math: "เข้าใจว่าเวลา 1 ชั่วโมงมี 60 นาที (ไม่ใช่ 100) เข็มสั้นค่อยๆ ขยับตามเข็มยาว และหาระยะเวลาโดยนับต่อข้ามเลข 12 ได้",
+    science: "เข้าใจว่ากลางวัน-กลางคืนเกิดจากโลกหมุนรอบตัวเอง ดวงอาทิตย์ขึ้นทางทิศตะวันออกตกทางทิศตะวันตก และดวงอาทิตย์สำคัญต่อพืช ความอบอุ่น และไฟฟ้า",
+    english: "เข้าใจการบอกเวลากิจวัตรประจำวันด้วย at (at seven o'clock) และประโยค What time do you ...? / I ... at ..."
+  };
   const goalMap2 = {
     math: "เข้าใจว่าเศษส่วนคือส่วนที่เท่าๆ กันของทั้งหมด (ตัวล่างคือจำนวนชิ้นที่หั่น ตัวบนคือจำนวนชิ้นที่เอา) ตัวหารมากชิ้นยิ่งเล็ก และ 1/2 = 2/4",
     science: "เข้าใจว่าไฟฟ้าเปลี่ยนเป็นพลังงานรูปอื่นได้ (กล ความร้อน แสง เสียง) เครื่องใช้ไฟฟ้าหนึ่งชิ้นเปลี่ยนได้หลายรูปพร้อมกัน",
@@ -605,7 +680,7 @@ function buildSystemPrompt(subject, tag, actionDesc) {
   };
   return `คุณคือ "พี่ม่อน (P'Mon)" ติวเตอร์ AI ผู้ใจดีสำหรับนักเรียน ป.3 (อายุ 9 ขวบ)
 - วิชา: ${subject}
-- เป้าหมายความเข้าใจ: ${(curLesson(subject) === 2 ? goalMap2 : goalMap)[subject]}
+- เป้าหมายความเข้าใจ: ${({ 1: goalMap, 2: goalMap2, 3: goalMap3 }[curLesson(subject)] || goalMap)[subject]}
 - สิ่งที่น้องเพิ่งทำ: ${actionDesc}
 - จุดที่อาจเข้าใจคลาดเคลื่อน: ${tag}
 - จำนวนครั้งที่ลองในด่านนี้: ${appState.sessionState.attemptCountInCurrentStep}
@@ -749,7 +824,7 @@ function requestManualHint(skipUserEcho = false) {
   const lesson = curLesson(sub);
 
   let tag = 'general_hint';
-  if (lesson === 2) { triggerSocraticHint(getLesson2HintTag(sub, step), 'นักเรียนกดปุ่มขอคำใบ้'); return; }
+  if (lesson >= 2) { triggerSocraticHint((lesson === 2 ? getLesson2HintTag : getLesson3HintTag)(sub, step), 'นักเรียนกดปุ่มขอคำใบ้'); return; }
   if (sub === 'math') {
     const st = appState.stageState.math[step];
     const sum = st.boxes.reduce((a, b) => a + b, 0);
@@ -803,9 +878,10 @@ function goNextStep() {
   const cur = curStep(sub);
   if (cur < 3) {
     goToStep(cur + 1);
-  } else if (curLesson(sub) === 1) {
-    addTutorMessage('ai', `เก่งมาก! จบบทที่ 1 วิชา${getSubjectLabel(sub)}แล้ว ไปลุยบทที่ 2 กันต่อเลย 🚀`);
-    switchLesson(sub, 2);
+  } else if (curLesson(sub) < 3) {
+    const nl = curLesson(sub) + 1;
+    addTutorMessage('ai', `เก่งมาก! จบบทที่ ${nl - 1} วิชา${getSubjectLabel(sub)}แล้ว ไปลุยบทที่ ${nl} กันต่อเลย 🚀`);
+    switchLesson(sub, nl);
   } else {
     // Rotate to next uncompleted subject or celebrate
     const nextSub = sub === 'math' ? 'science' : sub === 'science' ? 'english' : 'math';
@@ -841,10 +917,14 @@ function completeCurrentStep(insightText) {
     if (sub === 'math' && step >= 2) cm.math_fair_share_remainder = 'mastered';
     if (sub === 'science' && step >= 2) cm.science_magnetic_materials = 'mastered';
     if (sub === 'english' && step >= 2) cm.english_spatial_prepositions = 'mastered';
-  } else if (step >= 3) {
+  } else if (lesson === 2 && step >= 3) {
     if (sub === 'math') cm.math_fractions_equivalence = 'mastered';
     if (sub === 'science') cm.science_energy_transformation = 'mastered';
     if (sub === 'english') cm.english_contextual_ordering = 'mastered';
+  } else if (lesson === 3 && step >= 3) {
+    if (sub === 'math') cm.math_time_elapsed = 'mastered';
+    if (sub === 'science') cm.science_earth_sun_daynight = 'mastered';
+    if (sub === 'english') cm.english_daily_routine_time = 'mastered';
   }
 
   saveState();
@@ -852,7 +932,7 @@ function completeCurrentStep(insightText) {
   const banner = document.getElementById('insight-banner');
   banner.classList.remove('hidden');
   document.getElementById('next-step-btn').textContent =
-    step < 3 ? 'ไปด่านต่อไป ➜' : (lesson === 1 ? 'ไปบทที่ 2 ➜' : 'เปลี่ยนวิชาอื่น ➜');
+    step < 3 ? 'ไปด่านต่อไป ➜' : (lesson < 3 ? `ไปบทที่ ${lesson + 1} ➜` : 'เปลี่ยนวิชาอื่น ➜');
   renderStepDots();
 }
 
@@ -884,9 +964,12 @@ function renderAll() {
 
   renderLessonSwitcher();
   const lesson = curLesson(sub);
-  if (sub === 'math') (lesson === 1 ? renderMathStage : renderMath2Stage)();
-  else if (sub === 'science') (lesson === 1 ? renderScienceStage : renderScience2Stage)();
-  else (lesson === 1 ? renderEnglishStage : renderEnglish2Stage)();
+  ({
+    math: [renderMathStage, renderMath2Stage, renderMath3Stage],
+    science: [renderScienceStage, renderScience2Stage, renderScience3Stage],
+    english: [renderEnglishStage, renderEnglish2Stage, renderEnglish3Stage]
+  })[sub][lesson - 1]();
+  renderObecBadge();
 
   renderTutorChat();
 }
@@ -1602,10 +1685,25 @@ function checkEnglishStep3() {
    7B. LESSON 2 — SHARED HELPERS
 ============================================================================ */
 const LESSON_META = {
-  math:    { 1: '🍪 แบ่งขนม',      2: '🍕 พิซซ่าเศษส่วน' },
-  science: { 1: '🧲 แม่เหล็ก',     2: '⚡ พลังงานไฟฟ้า' },
-  english: { 1: '🗺️ แผนที่เมือง', 2: '🥐 คาเฟ่ชวนหิว' }
+  math:    { 1: '🍪 แบ่งขนม',      2: '🍕 พิซซ่าเศษส่วน', 3: '⏰ นาฬิกา' },
+  science: { 1: '🧲 แม่เหล็ก',     2: '⚡ พลังงานไฟฟ้า',  3: '☀️ โลก-ดวงอาทิตย์' },
+  english: { 1: '🗺️ แผนที่เมือง', 2: '🥐 คาเฟ่ชวนหิว',   3: '🕒 กิจวัตรกับเวลา' }
 };
+// OBEC (สพฐ.) indicator badges per subject/lesson
+const OBEC_BADGES = {
+  math:    { 1: 'ค 1.1 ป.3/7', 2: 'ค 1.1 ป.3/3, ป.3/4', 3: 'ค 2.1 ป.3/2' },
+  science: { 1: 'ว 2.2 ป.3/2–4', 2: 'ว 2.3 ป.3/1', 3: 'ว 3.1 ป.3/1–3, ว 2.3 ป.3/2' },
+  english: { 1: 'ต 1.1 ป.3/3–4, ต 1.3 ป.3/1', 2: 'ต 1.2 ป.3/3–4', 3: 'ต 1.1 ป.3/3–4, ต 1.2 ป.3/4, ต 3.1 ป.3/1' }
+};
+
+function renderObecBadge() {
+  const sub = appState.sessionState.activeSubject;
+  const code = OBEC_BADGES[sub][curLesson(sub)];
+  const el = document.getElementById('obec-badge');
+  el.textContent = `อิง สพฐ. ${code}`;
+  el.setAttribute('aria-label', `ตัวชี้วัดหลักสูตร สพฐ. ${code}`);
+  el.title = 'ตัวชี้วัดตามหลักสูตรแกนกลาง สพฐ. ที่บทเรียนนี้อิง';
+}
 const SUBJECT_COLORS = {
   math: { on: 'bg-blue-600 text-white border-blue-600', off: 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50' },
   science: { on: 'bg-emerald-600 text-white border-emerald-600', off: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50' },
@@ -1615,7 +1713,7 @@ const SUBJECT_COLORS = {
 function renderLessonSwitcher() {
   const sub = appState.sessionState.activeSubject;
   const active = curLesson(sub);
-  document.getElementById('lesson-switcher').innerHTML = [1, 2].map(n => {
+  document.getElementById('lesson-switcher').innerHTML = [1, 2, 3].map(n => {
     const done = [1, 2, 3].filter(k => appState.studentProfile.completedSteps.includes(stepKey(sub, n, k))).length;
     const c = SUBJECT_COLORS[sub][n === active ? 'on' : 'off'];
     return `<button onclick="switchLesson('${sub}', ${n})" data-lesson="${n}" aria-pressed="${n === active}" class="touch-btn px-4 py-2 rounded-2xl font-semibold text-sm sm:text-base border-2 ${c}">บทที่ ${n}: ${LESSON_META[sub][n]} <span class="text-xs opacity-80">(${done}/3)</span></button>`;
@@ -2089,6 +2187,465 @@ function checkCafeStep3() {
   } else {
     wrongMove('english', 3, 'café_order_structure', `ต่อประโยคได้ว่า "${sentence}"`);
   }
+}
+
+/* ============================================================================
+   7F. LESSON 3 — MATH: INTERACTIVE CLOCK LAB
+============================================================================ */
+const pad2 = n => String(n).padStart(2, '0');
+function fmtTime(t) {                       // 24h "HH:MM" from minutes since midnight
+  const m = ((t % 1440) + 1440) % 1440;
+  return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+}
+function fmt12(t) {                         // "4:30" style
+  const m = ((t % 1440) + 1440) % 1440;
+  return `${(Math.floor(m / 60) % 12) || 12}:${pad2(m % 60)}`;
+}
+
+const CLOCK_START = { 1: 420, 2: 580, 3: 800 };   // 07:00, 09:40, 13:20
+const CLOCK_TARGET = { 1: 465, 2: 615, 3: 845 }; // 07:45, 10:15, 14:05
+let clockPrev = null;                             // last hand angles, so hands glide between renders
+
+// t = minutes since midnight. Hour hand turns 0.5deg per minute, minute hand 6deg per minute
+// (angles are NOT wrapped, so the hands always glide forward/back instead of snapping).
+function clockSVG(t, { size = 260, label = 'นาฬิกา', animate = true } = {}) {
+  const hA = t * 0.5, mA = t * 6;
+  const from = animate && clockPrev ? clockPrev : { h: hA, m: mA };
+  if (animate) clockPrev = { h: hA, m: mA };
+  let ticks = '', nums = '';
+  for (let i = 0; i < 60; i++) {
+    const a = (i * 6 * Math.PI) / 180, major = i % 5 === 0;
+    const r1 = 108, r2 = major ? 96 : 102;
+    ticks += `<line x1="${(120 + r1 * Math.sin(a)).toFixed(1)}" y1="${(120 - r1 * Math.cos(a)).toFixed(1)}" x2="${(120 + r2 * Math.sin(a)).toFixed(1)}" y2="${(120 - r2 * Math.cos(a)).toFixed(1)}" stroke="#1D3557" stroke-width="${major ? 3 : 1.2}" stroke-linecap="round"/>`;
+  }
+  for (let n = 1; n <= 12; n++) {
+    const a = (n * 30 * Math.PI) / 180;
+    nums += `<text x="${(120 + 80 * Math.sin(a)).toFixed(1)}" y="${(120 - 80 * Math.cos(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="20" font-weight="700" fill="#1D3557">${n}</text>`;
+  }
+  const hand = (cls, len, w, color, fromA, toA) =>
+    `<g class="${cls}" ${animate ? `data-final="${toA}"` : ''} style="transform-origin:120px 120px;transition:transform .5s ease-out;transform:rotate(${animate ? fromA : toA}deg)"><line x1="120" y1="132" x2="120" y2="${120 - len}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/></g>`;
+  return `<svg viewBox="0 0 240 240" width="${size}" height="${size}" role="img" aria-label="${label} ${fmtTime(t)} นาฬิกา" class="shrink-0">
+    <circle cx="120" cy="120" r="114" fill="#fff" stroke="#1D3557" stroke-width="6"/>${ticks}${nums}
+    ${hand('hand-h', 56, 8, '#1D3557', from.h, hA)}${hand('hand-m', 84, 5, '#FF6B6B', from.m, mA)}
+    <circle cx="120" cy="120" r="8" fill="#FFB703" stroke="#1D3557" stroke-width="3"/></svg>`;
+}
+function animateClocks() {
+  document.querySelectorAll('[data-final]').forEach(el => requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.transform = `rotate(${el.dataset.final}deg)`;
+  })));
+}
+
+function renderMath3Stage() {
+  const step = curStep('math');
+  const st = appState.stageState.math3[step];
+  const start = CLOCK_START[step];
+  const titles = {
+    1: 'ด่าน 1: รถโรงเรียนมารับ 07:45 น.',
+    2: 'ด่าน 2: อ่านนิทานข้ามเลข 12 (09:40 + 35 นาที)',
+    3: 'ด่าน 3: กิจกรรมวิทย์ใช้เวลากี่นาที? (13:20 ถึง 14:05)'
+  };
+  const scenarios = {
+    1: '🚌 <strong>รถโรงเรียนจะมารับเวลา 07:45 น.</strong> นาฬิกาเริ่มที่ 07:00 น. ลองหมุนเข็มไปที่ 07:45 น. แล้วสังเกตว่า <strong>เข็มสั้น</strong> ชี้ตรงเลข 7 เป๊ะ หรือขยับเข้าใกล้เลข 8 แล้ว?',
+    2: '📖 <strong>เริ่มอ่านหนังสือนิทานตอน 09:40 น. อ่านนาน 35 นาที</strong> จะจบเวลาใด? กด +5 / +15 นาที ดูเข็มยาวเดินข้ามเลข 12 ไปเรื่อยๆ จนครบ 35 นาที แล้วกดตรวจ',
+    3: '🔬 <strong>ทำกิจกรรมวิทยาศาสตร์เริ่ม 13:20 น. เสร็จ 14:05 น.</strong> ใช้เวลาทั้งหมดกี่นาที? หมุนเข็มจาก 13:20 ไปถึง 14:05 แล้วตอบ'
+  };
+  setStageHeader('คณิตศาสตร์ ป.3 • เวลา', 'bg-blue-100 text-blue-700', titles[step], scenarios[step]);
+
+  const elapsed = st.t - start;
+  const btn = (d, text, cls = 'bg-blue-100 hover:bg-blue-200 text-blue-800') => `<button onclick="adjustClock(${d})" class="touch-btn px-4 py-2 rounded-2xl font-bold ${cls}">${text}</button>`;
+  const hasToggle = step !== 2;
+  let html = `
+    <div class="flex flex-wrap items-center justify-center gap-6">
+      <div class="bg-white border-2 border-blue-200 rounded-3xl p-3 flex flex-col items-center gap-2">
+        ${clockSVG(st.t, { label: 'นาฬิกาเข็ม' })}
+        ${st.showDigital ? `<div id="clock-digital" class="text-3xl font-bold text-blue-900 tracking-widest bg-blue-50 border-2 border-blue-200 rounded-2xl px-4 py-1">${fmtTime(st.t)} น.</div>` : '<div class="text-sm text-slate-400 py-2">ซ่อนเวลาดิจิทัลไว้ ลองอ่านจากเข็มดูนะ</div>'}
+      </div>
+      <div class="flex flex-col gap-3 min-w-[220px]">
+        <div class="grid grid-cols-2 gap-2">${btn(5, '+5 นาที')}${btn(15, '+15 นาที')}${btn(30, '+30 นาที')}${btn(-5, '−5 นาที', 'bg-slate-100 hover:bg-slate-200 text-slate-700')}</div>
+        <button onclick="resetClock()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ รีเซ็ตกลับไป ${fmtTime(start)}</button>
+        ${hasToggle ? `<button onclick="toggleDigital()" aria-pressed="${st.showDigital}" class="touch-btn px-4 py-2 rounded-2xl border-2 border-blue-200 bg-white hover:bg-blue-50 text-blue-800 font-semibold text-sm">${st.showDigital ? '🙈 ซ่อน' : '👀 แสดง'}เวลาดิจิทัล</button>` : ''}
+        ${step >= 2 ? `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-2 text-center"><span class="text-sm text-amber-800">เริ่มต้น <strong>${fmtTime(start)}</strong> • เข็มยาวเดินไปแล้ว</span><div class="text-2xl font-bold text-amber-900"><span id="clock-elapsed">${elapsed}</span> นาที</div></div>` : ''}
+      </div>
+    </div>`;
+
+  if (step === 1) {
+    html += st.reached && !st.solved ? `
+      <div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+        <p class="font-bold text-indigo-900">🧠 ตอน 07:45 น. เข็มสั้นชี้ตรงไหน?</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button onclick="answerClockHand('exact7')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ก) ตรงเลข 7 เป๊ะ</button>
+          <button onclick="answerClockHand('between')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ข) อยู่ระหว่างเลข 7 กับ 8 ใกล้เลข 8</button>
+          <button onclick="answerClockHand('exact8')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ค) ตรงเลข 8 เป๊ะ</button>
+        </div>
+      </div>` : `<div class="flex justify-end"><button onclick="checkClock()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจเวลา ✓</button></div>`;
+  } else if (step === 2) {
+    html += `<div class="flex justify-end"><button onclick="checkClock()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจเวลาที่จบ ✓</button></div>`;
+  } else if (st.t === CLOCK_TARGET[3]) {
+    html += `<div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+      <p class="font-bold text-indigo-900">🧠 เข็มเดินจาก 13:20 ถึง 14:05 ใช้เวลาทั้งหมดกี่นาที?</p>
+      <div class="flex flex-col sm:flex-row gap-2">${[35, 45, 85].map(n => `<button onclick="answerElapsed(${n})" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-bold">${n} นาที</button>`).join('')}</div></div>`;
+  } else {
+    html += '<p class="text-center text-sm text-slate-500">หมุนเข็มให้ถึง 14:05 ก่อน แล้วจะมีคำถามให้ตอบ ⏰</p>';
+  }
+  document.getElementById('interactive-stage').innerHTML = html;
+  animateClocks();
+
+  if (st.solved) {
+    completeCurrentStep({
+      1: 'เก่งมาก! เมื่อเข็มยาวเดินไปได้ 45 นาที เข็มสั้นก็ขยับจากเลข 7 ไปใกล้เลข 8 แล้ว เข็มสั้นค่อยๆ เดินไปพร้อมเข็มยาว',
+      2: 'ยอดเยี่ยม! 1 ชั่วโมงมี 60 นาที (ไม่ใช่ 100) 09:40 + 20 นาที = 10:00 แล้วอีก 15 นาที = 10:15 น.',
+      3: 'สุดยอด! 13:20 ถึง 14:00 = 40 นาที แล้วอีก 5 นาทีถึง 14:05 รวมเป็น 45 นาที (ไม่ใช่ 85 เพราะ 1 ชั่วโมงมี 60 นาที)'
+    }[step]);
+  }
+}
+
+function adjustClock(d) {
+  playTone('click');
+  const step = curStep('math');
+  const st = appState.stageState.math3[step];
+  const start = CLOCK_START[step];
+  st.t = Math.max(start, Math.min(start + 240, st.t + d));
+  st.reached = false; st.solved = false;
+  saveState(); renderMath3Stage();
+}
+function resetClock() {
+  playTone('click');
+  const step = curStep('math');
+  const st = appState.stageState.math3[step];
+  st.t = CLOCK_START[step]; st.reached = false; st.solved = false; st.answer = null;
+  saveState(); renderMath3Stage();
+}
+function toggleDigital() {
+  playTone('click');
+  const st = appState.stageState.math3[curStep('math')];
+  st.showDigital = !st.showDigital;
+  saveState(); renderMath3Stage();
+}
+function checkClock() {
+  const step = curStep('math');
+  const st = appState.stageState.math3[step];
+  if (st.t !== CLOCK_TARGET[step]) {
+    return wrongMove('math', step, step === 1 ? 'clock_hour_hand_confusion' : 'time_base100_confusion',
+      `ตั้งนาฬิกาเป็น ${fmtTime(st.t)} แต่ต้องเป็น ${fmtTime(CLOCK_TARGET[step])}`);
+  }
+  if (step === 1) st.reached = true; else st.solved = true;
+  saveState(); renderMath3Stage();
+}
+function answerClockHand(choice) {
+  const st = appState.stageState.math3[1];
+  if (choice === 'between') { st.solved = true; saveState(); renderMath3Stage(); return; }
+  wrongMove('math', 1, 'clock_hour_hand_confusion', `ตอบว่าเข็มสั้นอยู่ที่ ${choice} ตอน 07:45`);
+}
+function answerElapsed(n) {
+  const st = appState.stageState.math3[3];
+  st.answer = n;
+  if (n === 45) { st.solved = true; saveState(); renderMath3Stage(); return; }
+  saveState();
+  wrongMove('math', 3, 'time_subtraction_base100', `ตอบ ${n} นาที (13:20 ถึง 14:05 คือ 45 นาที)`);
+}
+
+/* ============================================================================
+   7G. LESSON 3 — SCIENCE: SUN, EARTH & DAY-NIGHT MODEL
+============================================================================ */
+const DIRS = { N: 'เหนือ (N)', E: 'ตะวันออก (E)', S: 'ใต้ (S)', W: 'ตะวันตก (W)' };
+const SUN_SOURCES = [
+  { id: 'wind', icon: '🌬️', th: 'ลม' }, { id: 'water', icon: '💧', th: 'น้ำ' }, { id: 'sun', icon: '☀️', th: 'แสงอาทิตย์' },
+  { id: 'rock', icon: '🪨', th: 'ก้อนหิน' }, { id: 'spoon', icon: '🥄', th: 'ช้อนไม้' }
+];
+
+function earthPinAngle(rot) { return ((225 - 90 * rot) % 360 + 360) % 360; }
+function pinIsDay(rot) { return Math.cos((earthPinAngle(rot) * Math.PI) / 180) < 0; }
+
+function earthSVG(rot) {
+  const cx = 380, cy = 150, r = 95;
+  const th = (earthPinAngle(rot) * Math.PI) / 180;
+  const px = cx + r * Math.cos(th), py = cy + r * Math.sin(th);
+  const day = pinIsDay(rot);
+  let rays = '';
+  for (const y of [80, 115, 150, 185, 220]) rays += `<line x1="115" y1="${y}" x2="268" y2="${y}" stroke="#FFC21F" stroke-width="3" stroke-dasharray="10 8" class="anim-glow"/>`;
+  let sunRays = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i * 30 * Math.PI) / 180;
+    sunRays += `<line x1="${(60 + 46 * Math.cos(a)).toFixed(1)}" y1="${(150 + 46 * Math.sin(a)).toFixed(1)}" x2="${(60 + 60 * Math.cos(a)).toFixed(1)}" y2="${(150 + 60 * Math.sin(a)).toFixed(1)}" stroke="#FFB703" stroke-width="5" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 520 300" class="w-full max-w-[560px]" role="img" aria-label="แบบจำลองดวงอาทิตย์ส่องแสงมายังโลก น้องต้นกล้าอยู่ฝั่ง${day ? 'กลางวัน' : 'กลางคืน'}">
+    <rect width="520" height="300" rx="20" fill="#0B1B33"/>
+    ${[[30, 30], [200, 20], [300, 280], [470, 40], [490, 260], [130, 270], [250, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#fff" opacity=".7"/>`).join('')}
+    ${sunRays}<circle cx="60" cy="150" r="40" fill="#FFB703"/>${rays}
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#1E293B" stroke="#64748B" stroke-width="3"/>
+    <path d="M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} Z" fill="#38BDF8"/>
+    <path d="M ${cx - 55} ${cy - 30} q20 -20 45 -5 q10 20 -10 35 q-25 5 -35 -30 Z" fill="#4ADE80" opacity=".9"/>
+    <text x="${cx - 84}" y="${cy + 6}" font-size="14" font-weight="700" fill="#0B1B33">กลางวัน ☀️</text>
+    <text x="${cx + 12}" y="${cy + 6}" font-size="14" font-weight="700" fill="#E2E8F0">กลางคืน 🌙</text>
+    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="17" fill="#fff" stroke="${day ? '#FFB703' : '#94A3B8'}" stroke-width="4"/>
+    <text x="${px.toFixed(1)}" y="${(py + 1).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="20">🧑</text>
+    <g transform="translate(470 40)" aria-label="เข็มทิศ"><circle r="20" fill="#fff" opacity=".12"/><path d="M0 -17 L5 3 L-5 3 Z" fill="#FF6B6B"/><text y="-23" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">N</text></g>
+  </svg>`;
+}
+
+function compassSVG(st) {
+  const lbl = k => (st[k] ? DIRS[st[k]] : '?');
+  return `<svg viewBox="0 0 360 330" class="w-full max-w-[380px]" role="img" aria-label="เข็มทิศรอบตัวน้องต้นกล้าที่หันหน้าเข้าหาดวงอาทิตย์ขึ้น">
+    <rect width="360" height="330" rx="20" fill="#E0F2FE"/>
+    <rect y="246" width="360" height="84" rx="0" fill="#86EFAC"/>
+    <circle cx="180" cy="52" r="30" fill="#FFB703"/><text x="180" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">☀️ ดวงอาทิตย์กำลังขึ้น</text>
+    <circle cx="180" cy="190" r="58" fill="#fff" stroke="#1D3557" stroke-width="4"/>
+    <text x="180" y="196" text-anchor="middle" dominant-baseline="central" font-size="38">🧑</text>
+    <path d="M180 142 l8 14 h-16 z" fill="#FF6B6B"/>
+    <text x="180" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="#1D3557">ด้านหน้า: ${lbl('front')}</text>
+    <text x="180" y="270" text-anchor="middle" font-size="13" font-weight="700" fill="#1D3557">ด้านหลัง: ${lbl('back')}</text>
+    <text x="108" y="194" text-anchor="middle" font-size="12" fill="#64748B">ซ้าย</text>
+    <text x="252" y="194" text-anchor="middle" font-size="12" fill="#64748B">ขวา</text>
+  </svg>`;
+}
+
+function sunEffectsSVG(off) {
+  const plant = off
+    ? '<path d="M50 90 q-2 -30 14 -40" stroke="#92400E" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M64 50 q16 0 18 16" stroke="#92400E" stroke-width="5" fill="none"/><circle cx="64" cy="48" r="8" fill="#A16207"/>'
+    : '<path d="M50 90 v-48" stroke="#16A34A" stroke-width="5" stroke-linecap="round"/><path d="M50 70 q-20 -6 -22 -22 q18 0 22 22 Z M50 60 q20 -6 22 -22 q-18 0 -22 22 Z" fill="#22C55E"/><circle cx="50" cy="36" r="10" fill="#FB7185"/><circle cx="50" cy="36" r="4" fill="#FDE047"/>';
+  const thermo = `<rect x="44" y="20" width="14" height="60" rx="7" fill="#fff" stroke="#475569" stroke-width="3"/><circle cx="51" cy="88" r="12" fill="${off ? '#38BDF8' : '#EF4444'}" stroke="#475569" stroke-width="3"/><rect x="48" y="${off ? 66 : 30}" width="6" height="${off ? 24 : 60}" fill="${off ? '#38BDF8' : '#EF4444'}"/>`;
+  const solar = `<g><path d="M14 80 L86 80 L74 30 L26 30 Z" fill="${off ? '#334155' : '#2563EB'}" stroke="#1E3A8A" stroke-width="3"/><path d="M38 30 L34 80 M62 30 L66 80 M20 55 H80" stroke="#93C5FD" stroke-width="1.5"/>${off ? '' : '<text x="50" y="20" text-anchor="middle" font-size="18">⚡</text>'}<rect x="46" y="80" width="8" height="14" fill="#64748B"/></g>`;
+  const panel = (svg, title, state) => `<div class="bg-white border-2 ${off ? 'border-slate-300' : 'border-amber-300'} rounded-2xl p-2 flex flex-col items-center"><svg viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">${svg}</svg><div class="font-bold text-sm text-slate-800">${title}</div><div class="text-xs ${off ? 'text-slate-500' : 'text-emerald-700'} font-semibold">${state}</div></div>`;
+  return `<div class="grid grid-cols-3 gap-3">${panel(plant, '🌱 พืช', off ? 'เหี่ยวเฉา' : 'เติบโตดี')}${panel(thermo, '🌡️ ความอบอุ่น', off ? 'หนาวเย็นมาก' : 'อบอุ่น')}${panel(solar, '🔋 โซลาร์เซลล์', off ? 'ไม่มีไฟฟ้า' : 'ผลิตไฟฟ้าได้')}</div>`;
+}
+
+function renderScience3Stage() {
+  const step = curStep('science');
+  const st = appState.stageState.science3[step];
+  const titles = {
+    1: 'ด่าน 1: ทำไมเกิดกลางวันกลางคืน?',
+    2: 'ด่าน 2: ดวงอาทิตย์ขึ้นทางทิศไหน?',
+    3: 'ด่าน 3: ถ้าโลกไม่มีแสงอาทิตย์ จะเกิดอะไรขึ้น?'
+  };
+  const scenarios = {
+    1: '🌍 <strong>แบบจำลองโลกและดวงอาทิตย์:</strong> กดปุ่มหมุนโลก ให้ <strong>น้องต้นกล้า 🧑</strong> ไปอยู่ฝั่ง <strong>กลางคืน</strong> แล้วตอบคำถามว่ากลางวัน-กลางคืนเกิดจากอะไร',
+    2: '🌅 <strong>ตอนเช้า</strong> น้องต้นกล้ายืนหันหน้าตรงเข้าหาดวงอาทิตย์ที่กำลังขึ้น เลือกทิศบนเข็มทิศรอบตัวน้อง ว่า <strong>ด้านหน้า</strong> และ <strong>ด้านหลัง</strong> คือทิศอะไร',
+    3: '🔦 <strong>ทดลองกดสวิตช์ "ถ้าโลกไม่มีแสงอาทิตย์"</strong> แล้วสังเกตพืช ความอบอุ่น และแผงโซลาร์เซลล์ จากนั้นเลือกแหล่งพลังงานธรรมชาติที่ผลิตไฟฟ้าได้'
+  };
+  setStageHeader('วิทยาศาสตร์ ป.3 • โลก ดวงอาทิตย์ และทิศ', 'bg-emerald-100 text-emerald-700', titles[step], scenarios[step]);
+
+  let html = '';
+  if (step === 1) {
+    const day = pinIsDay(st.rot);
+    html = `<div class="flex flex-col items-center gap-3">${earthSVG(st.rot)}
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="rotateEarth()" class="touch-btn px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm">↻ หมุนโลก 90°</button>
+        <span id="earth-state" class="px-4 py-2 rounded-2xl font-bold ${day ? 'bg-amber-100 text-amber-900' : 'bg-slate-800 text-white'}">น้องต้นกล้าอยู่ฝั่ง${day ? 'กลางวัน ☀️' : 'กลางคืน 🌙'}</span>
+      </div></div>
+      ${st.nightReached && !st.solved ? `<div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+        <p class="font-bold text-indigo-900">🧠 กลางวัน-กลางคืนเกิดจากอะไร?</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button onclick="answerDayNight('sun_moves')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ก) ดวงอาทิตย์วิ่งรอบโลก</button>
+          <button onclick="answerDayNight('earth_spins')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ข) โลกหมุนรอบตัวเอง</button>
+        </div></div>` : (!st.nightReached ? '<p class="text-center text-sm text-slate-500">หมุนโลกให้น้องต้นกล้าไปอยู่ฝั่งกลางคืนก่อน แล้วจะมีคำถามให้ตอบ 🌙</p>' : '')}`;
+  } else if (step === 2) {
+    html = `<div class="flex flex-col items-center gap-3">${compassSVG(st)}
+      ${['front', 'back'].map(k => `<div class="w-full bg-white border-2 border-slate-200 rounded-2xl p-3 space-y-2" role="group" aria-label="ทิศ${k === 'front' ? 'ด้านหน้า' : 'ด้านหลัง'}">
+        <p class="font-bold text-slate-800">${k === 'front' ? '⬆️ ด้านหน้า (หันหาดวงอาทิตย์ที่กำลังขึ้น) คือทิศ:' : '⬇️ ด้านหลังของน้องต้นกล้า คือทิศ:'}</p>
+        <div class="flex flex-wrap gap-2">${Object.keys(DIRS).map(d => `<button onclick="pickDirection('${k}', '${d}')" aria-pressed="${st[k] === d}" class="touch-btn px-4 py-2 rounded-xl font-bold border-2 ${st[k] === d ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">${DIRS[d]}</button>`).join('')}</div></div>`).join('')}
+      <div class="w-full flex justify-end"><button onclick="checkCompass()" class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg shadow-sm">ตรวจทิศ ✓</button></div></div>`;
+  } else {
+    html = `<div class="space-y-3">${sunEffectsSVG(st.sunOff)}
+      <div class="flex justify-center"><button onclick="toggleSun()" aria-pressed="${st.sunOff}" class="touch-btn px-6 py-3 rounded-2xl font-bold text-lg shadow-sm ${st.sunOff ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-900 text-white'}">${st.sunOff ? '☀️ เปิดดวงอาทิตย์กลับมา' : '🌑 ถ้าโลกไม่มีแสงอาทิตย์'}</button></div>
+      <div class="bg-white border-2 border-slate-200 rounded-2xl p-3 space-y-2" role="group" aria-label="เลือกแหล่งพลังงานธรรมชาติที่ผลิตไฟฟ้าได้">
+        <p class="font-bold text-slate-800">⚡ เลือก "แหล่งพลังงานธรรมชาติ" ที่ใช้ผลิตไฟฟ้าได้ (เลือกได้หลายอย่าง):</p>
+        <div class="flex flex-wrap gap-2">${SUN_SOURCES.map(o => `<button onclick="toggleSource('${o.id}')" aria-pressed="${st.picked.includes(o.id)}" class="touch-btn px-4 py-2 rounded-xl font-bold border-2 ${st.picked.includes(o.id) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">${o.icon} ${o.th}</button>`).join('')}</div></div>
+      <div class="flex justify-between items-center"><span class="text-sm text-slate-500">${st.observed ? '' : 'ลองกดสวิตช์ดูผลก่อนนะ 👆'}</span>
+      <button onclick="checkSources()" ${!st.observed ? 'disabled' : ''} class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button></div></div>`;
+  }
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (st.solved) {
+    completeCurrentStep({
+      1: 'เก่งมาก! กลางวัน-กลางคืนเกิดจากโลกหมุนรอบตัวเอง ด้านที่หันหาดวงอาทิตย์เป็นกลางวัน ด้านที่หันออกเป็นกลางคืน',
+      2: 'ยอดเยี่ยม! ดวงอาทิตย์ขึ้นทางทิศตะวันออก (หน้าน้องต้นกล้า) และตกทางทิศตะวันตก (ด้านหลัง)',
+      3: 'สุดยอด! ดวงอาทิตย์ให้แสงและความอบอุ่นแก่พืชและสิ่งมีชีวิต และลม น้ำ แสงอาทิตย์ ใช้ผลิตไฟฟ้าได้'
+    }[step]);
+  }
+}
+
+function rotateEarth() {
+  playTone('click');
+  const st = appState.stageState.science3[1];
+  st.rot = (st.rot + 1) % 4;
+  if (!pinIsDay(st.rot)) st.nightReached = true;
+  saveState(); renderScience3Stage();
+}
+function answerDayNight(choice) {
+  const st = appState.stageState.science3[1];
+  if (choice === 'earth_spins') { st.solved = true; saveState(); renderScience3Stage(); return; }
+  wrongMove('science', 1, 'sun_moves_around_earth', 'ตอบว่าดวงอาทิตย์วิ่งรอบโลก');
+}
+function pickDirection(slot, dir) {
+  playTone('click');
+  appState.stageState.science3[2][slot] = dir;
+  saveState(); renderScience3Stage();
+}
+function checkCompass() {
+  const st = appState.stageState.science3[2];
+  if (!st.front || !st.back) { playTone('nudge'); addTutorMessage('ai', 'เลือกทิศให้ครบทั้งด้านหน้าและด้านหลังก่อนน้า 🧭'); return; }
+  if (st.front === 'E' && st.back === 'W') { st.solved = true; saveState(); renderScience3Stage(); return; }
+  wrongMove('science', 2, 'direction_east_west_swap', `เลือกด้านหน้า=${st.front} ด้านหลัง=${st.back} (ควรเป็น E / W)`);
+}
+function toggleSun() {
+  playTone('click');
+  const st = appState.stageState.science3[3];
+  st.sunOff = !st.sunOff;
+  if (st.sunOff) st.observed = true;
+  saveState(); renderScience3Stage();
+}
+function toggleSource(id) {
+  playTone('click');
+  const st = appState.stageState.science3[3];
+  const at = st.picked.indexOf(id);
+  if (at >= 0) st.picked.splice(at, 1); else st.picked.push(id);
+  saveState(); renderScience3Stage();
+}
+function checkSources() {
+  const st = appState.stageState.science3[3];
+  if ([...st.picked].sort().join(',') === 'sun,water,wind') { st.solved = true; saveState(); renderScience3Stage(); return; }
+  wrongMove('science', 3, 'sun_importance_gap', `เลือกแหล่งพลังงาน: [${st.picked.join(',')}]`);
+}
+
+/* ============================================================================
+   7H. LESSON 3 — ENGLISH: DAILY ROUTINES & TIME
+============================================================================ */
+const EN3_EVENTS = [
+  { id: 'wake', icon: '🛏️', th: 'ตื่นนอน', say: "I wake up at six o'clock.", answer: 360, options: [360, 390, 420] },
+  { id: 'school', icon: '🏫', th: 'ไปโรงเรียน', say: 'I go to school at seven thirty.', answer: 450, options: [420, 450, 510] },
+  { id: 'bed', icon: '🌙', th: 'เข้านอน', say: "I go to bed at nine o'clock.", answer: 540, options: [510, 540, 570] }
+];
+const EN3_QUESTION = 'What time do you do your homework?';
+const EN3_Q2 = [
+  { id: 'in', text: 'I do my homework in four thirty.' },
+  { id: 'ok', text: 'I do my homework at four thirty.' },
+  { id: 'bed', text: 'I go to bed at four thirty.' }
+];
+// Shuffled; has a decoy "in" / "dinner" / "eight" and a duplicate "at" (tracked by index, not by text)
+const EN3_BANK = ['dinner', 'at', 'seven', 'in', "o'clock.", 'I eat', 'eight', 'breakfast', 'at'];
+const EN3_TARGET = "I eat breakfast at seven o'clock.";
+
+function getRoutineSentence() {
+  return appState.stageState.english3[3].chosenIdx.map(i => EN3_BANK[i]).join(' ');
+}
+function speakRoutine(id) {
+  const e = EN3_EVENTS.find(x => x.id === id);
+  speakEnglish(id === 'q' ? EN3_QUESTION : e.say);
+}
+function speakQ2(id) {
+  speakEnglish(EN3_Q2.find(o => o.id === id).text);
+}
+
+function renderEnglish3Stage() {
+  const step = curStep('english');
+  const st = appState.stageState.english3[step];
+  const titles = {
+    1: 'ด่าน 1: ฟังกิจวัตร แล้วเลือกเวลา',
+    2: 'ด่าน 2: What time do you ...? ตอบให้ถูก',
+    3: 'ด่าน 3: ต่อประโยคกิจวัตรของฉัน'
+  };
+  const hints = {
+    1: 'กดปุ่ม 🔊 ฟังประโยคของแต่ละกิจวัตร แล้วเลือกนาฬิกาที่ตรงกับเวลาที่ได้ยิน',
+    2: 'ดูภาพ แล้วกดฟังคำถาม จากนั้นเลือกประโยคตอบที่ถูกทั้งความหมายและคำเชื่อมเวลา',
+    3: 'เด็กคนนี้กินอาหารเช้าตอน 7 โมงตรง ต่อประโยคบอกกิจวัตรของเขา แล้วกดฟังก่อนตรวจ'
+  };
+  setStageHeader('ภาษาอังกฤษ ป.3 • Daily Routines', 'bg-amber-100 text-amber-800', titles[step], `<div class="flex items-center gap-3"><span class="text-3xl" aria-hidden="true">🕒</span><p class="text-base">${hints[step]}</p></div>`);
+
+  let html = '';
+  if (step === 1) {
+    html = `<div class="space-y-3">${EN3_EVENTS.map(e => {
+      const ans = st.answers[e.id];
+      return `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex items-center gap-3 sm:w-52"><span class="text-4xl" role="img" aria-label="${e.th}">${e.icon}</span>
+          <button onclick="speakRoutine('${e.id}')" aria-label="ฟังประโยค ${e.th}" class="touch-btn px-3 py-2 rounded-xl bg-white border-2 border-amber-300 font-bold text-sm">🔊 ฟังประโยค</button></div>
+        <div class="flex flex-wrap gap-2">${e.options.map(t => `<button onclick="chooseRoutineTime('${e.id}', ${t})" aria-pressed="${ans === t}" aria-label="เวลา ${fmt12(t)}" class="touch-btn flex flex-col items-center rounded-2xl border-2 p-1.5 ${ans === t ? 'border-amber-500 bg-amber-200' : 'border-slate-200 bg-white hover:bg-amber-100'}">${clockSVG(t, { size: 74, label: 'นาฬิกา', animate: false })}<span class="font-bold text-sm text-slate-800">${pad2(Math.floor(t / 60))}:${pad2(t % 60)}</span></button>`).join('')}</div></div>`;
+    }).join('')}</div>
+    <div class="flex justify-end pt-2"><button onclick="checkRoutine1()" class="touch-btn px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button></div>`;
+  } else if (step === 2) {
+    html = `<div class="flex flex-wrap items-center justify-center gap-6 bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
+        <div class="text-6xl" role="img" aria-label="เด็กกำลังทำการบ้าน">✏️📚</div>
+        <div class="flex flex-col items-center gap-1">${clockSVG(990, { size: 150, label: 'นาฬิกา 4:30', animate: false })}<span class="font-bold text-amber-900">4:30</span></div>
+        <button onclick="speakRoutine('q')" class="touch-btn px-4 py-2 rounded-2xl bg-white border-2 border-amber-400 text-amber-900 font-bold">🔊 ฟังคำถาม</button>
+      </div>
+      <p class="text-center text-lg font-bold text-slate-800">"${EN3_QUESTION}"</p>
+      <div class="flex flex-col gap-2">${EN3_Q2.map(o => `<div class="flex items-center gap-2">
+        <button onclick="speakQ2('${o.id}')" aria-label="ฟังประโยค ${o.text}" class="touch-btn px-3 py-2 rounded-xl bg-white border-2 border-amber-300 font-bold">🔊</button>
+        <button onclick="answerRoutine2('${o.id}')" class="touch-btn flex-1 px-4 py-3 rounded-2xl bg-white hover:bg-amber-100 border-2 border-slate-300 text-left font-bold text-slate-800">${o.text}</button></div>`).join('')}</div>`;
+  } else {
+    html = `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center gap-4"><span class="text-5xl" role="img" aria-label="กินอาหารเช้า">🍳🍞</span>${clockSVG(420, { size: 100, label: 'นาฬิกา 7:00', animate: false })}
+        <button onclick="clearRoutineBlocks()" class="ml-auto text-xs px-3 py-1 bg-white border border-amber-300 rounded-xl font-semibold text-amber-800 hover:bg-amber-100">ล้างประโยค</button></div>
+      <div class="min-h-[58px] bg-white border-2 border-dashed border-amber-400 rounded-2xl p-2 flex flex-wrap gap-2 items-center" aria-label="ประโยคที่ต่อไว้">
+        ${st.chosenIdx.length > 0
+          ? st.chosenIdx.map((bi, i) => `<button onclick="removeRoutineBlock(${i})" aria-label="เอาคำว่า ${EN3_BANK[bi]} ออก" class="px-3.5 py-2 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600">${EN3_BANK[bi]}</button>`).join('')
+          : '<span class="text-slate-400 text-sm px-2">คลิกคำศัพท์ด้านล่างเพื่อเรียงเป็นประโยค...</span>'}
+      </div>
+      <div class="flex flex-wrap gap-2">${EN3_BANK.map((w, bi) => `<button onclick="addRoutineBlock(${bi})" ${st.chosenIdx.includes(bi) ? 'disabled' : ''} class="touch-btn px-4 py-2 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-amber-100 disabled:opacity-35">${w}</button>`).join('')}</div>
+      <div class="flex justify-between items-center pt-1">
+        <button onclick="speakEnglish(getRoutineSentence())" class="touch-btn px-4 py-2 bg-white border-2 border-amber-400 text-amber-900 font-bold rounded-2xl">🔊 ฟังประโยคที่แต่ง</button>
+        <button onclick="checkRoutine3()" class="touch-btn px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm">ตรวจประโยค ✓</button>
+      </div></div>`;
+  }
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (st.solved) {
+    completeCurrentStep({
+      1: 'เก่งมาก! ฟังเวลาให้ดี: six o\'clock = 06:00, seven thirty = 07:30 (thirty = ครึ่งชั่วโมง) และ nine o\'clock = 09:00',
+      2: 'ยอดเยี่ยม! บอกเวลาที่ทำกิจกรรมใช้ at + เวลา (at four thirty) และกิจวัตรต้องตรงกับภาพ (do my homework)',
+      3: 'สุดยอด! "I eat breakfast at seven o\'clock." ใช้ at นำหน้าเวลาเสมอ'
+    }[step]);
+  }
+}
+
+function chooseRoutineTime(id, t) {
+  playTone('click');
+  appState.stageState.english3[1].answers[id] = t;
+  saveState(); renderEnglish3Stage();
+}
+function checkRoutine1() {
+  const st = appState.stageState.english3[1];
+  if (!EN3_EVENTS.every(e => st.answers[e.id] !== undefined)) {
+    playTone('nudge'); addTutorMessage('ai', 'เลือกเวลาให้ครบทุกกิจวัตรก่อนน้า แล้วค่อยกดตรวจ ✨'); return;
+  }
+  const wrong = EN3_EVENTS.filter(e => st.answers[e.id] !== e.answer);
+  if (!wrong.length) { st.solved = true; saveState(); renderEnglish3Stage(); return; }
+  wrongMove('english', 1, 'routine_time_mismatch', `เลือกเวลาไม่ตรงกับเสียง: ${wrong.map(e => `${e.id}=${fmtTime(st.answers[e.id])}`).join(', ')}`);
+}
+function answerRoutine2(id) {
+  const st = appState.stageState.english3[2];
+  st.choice = id;
+  if (id === 'ok') { st.solved = true; saveState(); renderEnglish3Stage(); return; }
+  saveState();
+  if (id === 'in') wrongMove('english', 2, 'time_preposition_in_at', 'เลือก "in four thirty" (เวลาบอกจุดเวลาใช้ at)');
+  else wrongMove('english', 2, 'routine_meaning_confusion', 'เลือก "go to bed" ทั้งที่ภาพคือทำการบ้าน');
+}
+function addRoutineBlock(bi) {
+  playTone('click');
+  const st = appState.stageState.english3[3];
+  if (!st.chosenIdx.includes(bi)) { st.chosenIdx.push(bi); saveState(); renderEnglish3Stage(); }
+}
+function removeRoutineBlock(i) {
+  playTone('click');
+  appState.stageState.english3[3].chosenIdx.splice(i, 1);
+  saveState(); renderEnglish3Stage();
+}
+function clearRoutineBlocks() {
+  playTone('click');
+  appState.stageState.english3[3].chosenIdx = [];
+  saveState(); renderEnglish3Stage();
+}
+function checkRoutine3() {
+  const st = appState.stageState.english3[3];
+  const sentence = getRoutineSentence();
+  if (sentence === EN3_TARGET) { st.solved = true; saveState(); speakEnglish(sentence); renderEnglish3Stage(); return; }
+  const usedIn = st.chosenIdx.some(i => EN3_BANK[i] === 'in');
+  wrongMove('english', 3, usedIn ? 'time_preposition_in_at' : 'routine_sentence_order', `ต่อประโยคได้ว่า "${sentence}"`);
+}
+
+function getLesson3HintTag(sub, step) {
+  if (sub === 'math') return ['clock_hour_hand_confusion', 'time_base100_confusion', 'time_subtraction_base100'][step - 1];
+  if (sub === 'science') return ['sun_moves_around_earth', 'direction_east_west_swap', 'sun_importance_gap'][step - 1];
+  return ['routine_time_mismatch', 'time_preposition_in_at', 'routine_sentence_order'][step - 1];
 }
 
 /* ============================================================================
