@@ -263,8 +263,13 @@
 ============================================================================ */
 const STORAGE_KEY = 'kidaor_p3_state_v1';
 
+// Content version 2 (aligned with the official ป.3 indicators): math L1-3, math L2-3, math L3 (weight/volume),
+// english L1 (in/on/under), english L2-3 (I want ...), english L3 (classroom language) were rewritten.
+const CONTENT_VERSION = 2;
+
 function createInitialState() {
   return {
+    contentVersion: CONTENT_VERSION,
     studentProfile: {
       name: "น้องต้นกล้า",
       grade: "P3_Term2",
@@ -281,10 +286,10 @@ function createInitialState() {
     },
     stageState: {
       math: {
-        // Step 1: 12 / 3, Step 2: 14 / 4, Step 3: 15 / 4 (pre-filled mistake 2 each, rem 7)
+        // Step 1: 12 / 3, Step 2: 14 / 4, Step 3: 53 / 4 with packs of ten (bear's mistake: 1 pack each, "rem 13")
         1: { total: 12, boxes: [0, 0, 0], solved: false, reflectionOk: false },
         2: { total: 14, boxes: [0, 0, 0, 0], solved: false, reflectionOk: false },
-        3: { total: 15, boxes: [2, 2, 2, 2], solved: false, reflectionOk: false }
+        3: initPackStage()
       },
       science: {
         1: {
@@ -307,15 +312,15 @@ function createInitialState() {
         }
       },
       english: {
-        1: { selectedPlace: null, solved: false },
-        2: { selectedPlace: null, solved: false },
+        1: { spot: null, solved: false },
+        2: { choice: null, solved: false },
         3: { chosenIdx: [], solved: false }
       },
       // ---- Lesson 2 ----
       math2: {
         1: { slices: 0, picked: [], solved: false },
         2: { guess: null, solved: false },
-        3: { picked: [], solved: false }
+        3: { picked: [], colored: false, solved: false }
       },
       science2: {
         1: { predictions: {}, tested: false, solved: false },
@@ -329,9 +334,9 @@ function createInitialState() {
       },
       // ---- Lesson 3 ----
       math3: {
-        1: { t: 420, reached: false, solved: false, showDigital: true },
-        2: { t: 580, solved: false, showDigital: true },
-        3: { t: 800, answer: null, solved: false, showDigital: false }
+        1: { kg: 0, hid: 0, weighed: false, solved: false },   // put 1 kg + 3 ขีด of flour on the scale
+        2: { ml: 0, filled: false, solved: false },            // pour 1 L 250 mL with a 250 mL cup
+        3: { removed: 0, solved: false }                       // 1 kg 600 g − 800 g
       },
       science3: {
         1: { rot: 0, nightReached: false, solved: false },
@@ -349,12 +354,12 @@ function createInitialState() {
         math_fair_share_remainder: "not_started",
         science_magnetic_materials: "not_started",
         english_spatial_prepositions: "not_started",
-        math_fractions_equivalence: "not_started",
+        math_fractions_compare_add: "not_started",
         science_energy_transformation: "not_started",
         english_contextual_ordering: "not_started",
-        math_time_elapsed: "not_started",
+        math_weight_volume: "not_started",
         science_earth_sun_daynight: "not_started",
-        english_daily_routine_time: "not_started"
+        english_classroom_language: "not_started"
       },
       misconceptionLog: []
     },
@@ -402,8 +407,31 @@ function migrateState(saved) {
     // v1 stored a single number per subject (lesson 1 only)
     if (typeof steps[sub] === 'number') steps[sub] = { 1: steps[sub], 2: 1 };
   });
+  const oldContent = saved.contentVersion || 1;
   fillDefaults(saved, createInitialState());
+  if (oldContent < 2) applyContentV2(saved);
   return saved;
+}
+
+// Stages whose content changed in v2 start fresh: their old stars/state no longer match the new questions.
+const CHANGED_V2_KEYS = ['math_3', 'math2_3', 'math3_1', 'math3_2', 'math3_3', 'english_1', 'english_2', 'english_3',
+  'english2_3', 'english3_1', 'english3_2', 'english3_3'];
+function applyContentV2(saved) {
+  const init = createInitialState();
+  const ss = saved.stageState;
+  ss.math[3] = init.stageState.math[3];
+  ss.math2[3] = init.stageState.math2[3];
+  ss.math3 = init.stageState.math3;
+  ss.english = init.stageState.english;
+  ss.english2[3] = init.stageState.english2[3];
+  ss.english3 = init.stageState.english3;
+  const sp = saved.studentProfile;
+  sp.completedSteps = (sp.completedSteps || []).filter(k => !CHANGED_V2_KEYS.includes(k));
+  sp.starsEarned = sp.completedSteps.length;
+  const cm = saved.learningAnalytics.conceptMastery;
+  ['math_fractions_equivalence', 'math_time_elapsed', 'english_daily_routine_time'].forEach(k => delete cm[k]);
+  ['english_spatial_prepositions', 'english_contextual_ordering'].forEach(k => { cm[k] = 'not_started'; });
+  saved.contentVersion = CONTENT_VERSION;
 }
 
 let appState = loadState();
@@ -668,26 +696,6 @@ const SOCRATIC_RULES = {
     "จำง่ายๆ เหมือนนิสัยแม่เหล็ก: ขั้วที่ 'เหมือนกัน' จะไม่ถูกกัน (ผลักกันหนี) ส่วนขั้วที่ 'ต่างกัน' จะชอบเข้าหากัน (ดูดติด) แล้วเมื่อกี้หนูเอาขั้วไหนไปจ่อแล้วมันผลักล่ะ?",
     "มาเช็กทีละขั้นนะ: เมื่อกี้หนูเอาขั้วที่เลือกไปจ่อแล้วมันผลักออก แสดงว่าด้านซ้ายของกล่องดำต้องเป็นขั้ว 'เดียวกัน' กับขั้วที่หนูเอาไปจ่อจ้า! 💡"
   ],
-  confuse_opposite_next_to: [
-    "ลองดูถนนที่คั่นกลางระหว่างตึก 2 ฝั่งบนแผนที่สิ! ตึกที่หนูเลือกอยู่ฝั่งเดียวกันหรือคนละฝั่งถนนกับ Bakery นะ? 🛣️",
-    "คำว่า 'opposite' เหมือนเรายืนอยู่คนละฝั่งถนนแล้วหันหน้ามองกันข้ามถนนเลย! ส่วน 'next to' คืออยู่ติดกันบนทางเท้าเดียวกัน ลองมองข้ามถนนจาก Bakery ไปฝั่งตรงข้ามดูสิ!",
-    "ชี้เป้าให้แคบลงนะ: Bakery อยู่แถวล่างซ้าย ลองมองข้ามถนนตรงขึ้นไปที่แถวบนซ้ายดูสิว่าเจอตึกอะไร? 👀"
-  ],
-  misunderstand_between: [
-    "ลองสังเกตตำแหน่งของ School กับ Library บนแผนที่สิ ตึกที่หนูเลือกมันอยู่ 'ตรงกลางคั่นระหว่าง' สองตึกนั้นหรือเปล่านะ? 🤔",
-    "คำว่า 'between' เหมือนไส้แซนด์วิชที่อยู่ตรงกลางระหว่างขนมปัง 2 แผ่น! ถ้า School กับ Library คือขนมปัง ตึกไหนที่เป็นไส้ตรงกลางนะ?",
-    "มองแถวบนให้ดีๆ มี School อยู่ซ้ายสุด และ Library อยู่ขวาสุด ตึกที่อยู่คั่นกลางระหว่างสองอันนี้คือคำตอบเลย! 🌳"
-  ],
-  english_sentence_order: [
-    "ลองอ่านประโยคที่หนูต่อไว้เบาๆ ดูสิ ว่าคำไหนควรขึ้นต้นบอก 'สิ่งที่จะตามหา' และคำเชื่อมสถานที่ตรงกับภาพไหม? 👀",
-    "สังเกตตำแหน่งลูกหมากับโรงพยาบาล (Hospital) ในภาพนะ ทั้งคู่อยู่บนทางเท้าฝั่งเดียวกันติดกันเลย คำว่า 'อยู่ติดกัน' ใช้คำไหนระหว่าง next to กับ opposite?",
-    "เรียงโครงสร้างแบบนี้จ้า: [ใคร] + [is] + [คำบอกตำแหน่ง] + [สถานที่อ้างอิง] ลองจัดใหม่ดูนะ! 💡"
-  ],
-  vocab_context_gap: [
-    "ตึกที่หนูเลือกอยู่ฝั่งตรงข้ามถนนกับ Bakery ถูกแล้ว! แต่ 'opposite' คือตรงข้ามกันพอดีเป๊ะ ลองดูว่า Bakery อยู่ซ้าย กลาง หรือขวา แล้วตึกฝั่งโน้นที่อยู่ตำแหน่งเดียวกันคืออะไรนะ? 👀",
-    "ลองลากเส้นตรงจาก Bakery ข้ามถนนขึ้นไปเลย เส้นนั้นชนตึกไหนพอดี? 🛣️",
-    "Bakery อยู่ซ้ายสุดของแถวล่าง ดังนั้นตึกที่อยู่ซ้ายสุดของแถวบนคือคำตอบจ้า 💡"
-  ],
   fraction_denominator_confusion: [
     "ลองมองเลข 2 ตัวในเศษส่วนดูสิ ตัวล่างบอกว่า 'ถาดถูกหั่นเป็นกี่ชิ้นเท่าๆ กัน' ส่วนตัวบนบอกว่า 'เราหยิบมากี่ชิ้น' ตรงกับออเดอร์ไหมนะ? 🍕",
     "ออเดอร์ 3/4 เหมือนเพื่อน 4 คนแบ่งพิซซ่า แล้วเราได้ส่วนของ 3 คน ลองนับชิ้นที่หั่นกับชิ้นที่หยิบอีกครั้งนะ 🤔",
@@ -697,11 +705,6 @@ const SOCRATIC_RULES = {
     "ลองจินตนาการว่าพิซซ่าทั้งสองถาดขนาดเท่ากัน ถาดไหนถูกหั่นเป็นชิ้นเยอะกว่ากัน แล้วชิ้นแต่ละชิ้นจะเป็นยังไงนะ? 🍕",
     "เหมือนแบ่งขนมให้เพื่อน ถ้าเพื่อนมา 6 คน ทุกคนจะได้ชิ้นเล็กกว่าตอนมีเพื่อน 3 คนใช่ไหม? แล้วเลข 6 กับ 3 บอกอะไรเรื่องขนาดชิ้นนะ?",
     "ดูภาพเทียบกันเลย: ชิ้นสีส้มของถาด A กว้างกว่าหรือแคบกว่าชิ้นสีส้มของถาด B? ยิ่งหั่นหลายชิ้น ชิ้นยิ่งเล็กลงจ้า 💡"
-  ],
-  equivalent_fraction_mismatch: [
-    "ลองเทียบสองถาดดูสิ ส่วนที่ระบายสีของถาดขวากับถาดซ้ายมีขนาดรวมเท่ากันหรือยังนะ? 👀",
-    "ถาดซ้ายกินไปครึ่งถาดพอดี ถาดขวาหั่น 4 ชิ้น ครึ่งถาดควรเป็นกี่ชิ้นจาก 4 ชิ้นนะ? 🤔",
-    "ครึ่งหนึ่งของ 4 คือ 2 ลองระบายให้ครบ 2 ชิ้น แล้วดูสมการว่า 1/2 = 2/4 หรือยัง 💡"
   ],
   heat_vs_wind_confusion: [
     "ลองสังเกตภาพตอนเสียบปลั๊กดูสิ อะไรหมุน อะไรร้อน อะไรสว่าง แต่ละอย่างตรงกับพลังงานชนิดไหนนะ? 👀",
@@ -730,23 +733,93 @@ const SOCRATIC_RULES = {
   ],
   'café_order_structure': [
     "ลองกดฟังประโยคที่หนูต่อไว้ ฟังแล้วเหมือนลูกค้าสั่งอาหารสุภาพไหม และตรงกับภาพ 🥪 + 🍊 หรือเปล่า? 👂",
-    "ประโยคสั่งอาหารเริ่มด้วย I'd like แล้วตามด้วยของที่ต้องการ แซนด์วิชมี 1 ชิ้น ส่วนน้ำส้มนับไม่ได้ ต้องใช้คำนำหน้าคนละแบบ แล้วจบด้วยคำสุภาพนะ ☕",
-    "ลองเรียงแบบนี้: [I'd like] + [a/an] + [sandwich] + [and] + [some] + [orange juice,] + [please.] เลือกใช้ a หรือ an ให้ถูกตามเสียงของ sandwich ด้วยนะ 💡"
+    "ประโยคบอกความต้องการเริ่มด้วย I want แล้วตามด้วยของที่ต้องการ แซนด์วิชมี 1 ชิ้น ส่วนน้ำส้มนับไม่ได้ ต้องใช้คำนำหน้าคนละแบบ แล้วจบด้วยคำสุภาพนะ ☕",
+    "ลองเรียงแบบนี้: [I want] + [a/an] + [sandwich] + [and] + [some] + [orange juice,] + [please.] เลือกใช้ a หรือ an ให้ถูกตามเสียงของ sandwich ด้วยนะ 💡"
   ],
-  clock_hour_hand_confusion: [
-    "ลองดูเข็มสั้นให้ดีนะ ตอนเข็มยาวเดินไปได้ครึ่งทาง เข็มสั้นยังอยู่ตรงเลขเดิมเป๊ะๆ หรือขยับไปแล้วนะ? ⏰",
-    "เหมือนรถไฟสองขบวนที่วิ่งไปด้วยกัน พอเข็มยาวเดินผ่านไปหลายนาที เข็มสั้นก็ค่อยๆ ขยับตามไปทีละนิดเข้าใกล้เลขถัดไป ลองกด +5 ทีละครั้งแล้วสังเกตเข็มสั้นดูสิ 🚂",
-    "ลองทำทีละก้าว: เริ่มที่ 07:00 แล้วกด +15 นาทีสามครั้ง ดูว่าเข็มยาวชี้เลขอะไรและเข็มสั้นเคลื่อนจากเลข 7 ไปทางเลข 8 แค่ไหน เมื่อได้ 07:45 ให้กดตรวจ 💡"
+  /* ---- v2: math lesson 1 step 3 (packs of ten = long division idea) ---- */
+  division_regroup_tens: [
+    "ดูบนถาดสิ ยังมีแพ็กสิบเหลืออยู่ 1 แพ็ก แพ็กเดียวแจกให้ 4 กล่องเท่าๆ กันได้ไหมนะ? แล้วถ้าแกะแพ็กออกล่ะ? 📦",
+    "เหมือนธนบัตรใบละ 10 บาท ถ้าจะแบ่งให้เพื่อน 4 คน เราต้องแลกเป็นเหรียญ 1 บาทก่อนใช่ไหม? แพ็กคุกกี้ก็แกะเป็นชิ้นเดี่ยวได้เหมือนกันนะ 💰",
+    "ทำทีละก้าว: 1) กดปุ่ม 'แกะแพ็ก' ให้แพ็กที่เหลือกลายเป็นชิ้นเดี่ยว 2) แจกชิ้นเดี่ยวให้ทุกกล่องเท่าๆ กัน 3) หยุดเมื่อบนถาดเหลือน้อยกว่า 4 ชิ้น 💡"
   ],
-  time_base100_confusion: [
-    "ลองนับตามเข็มยาวที่เดินรอบหน้าปัดดูสิ เข็มยาวเดินครบ 1 รอบใช้เวลากี่นาทีนะ? 🕐",
-    "เข็มยาวเดินครบ 1 รอบ = 1 ชั่วโมง = 60 นาที ไม่ใช่ 100 นาที ถ้าอยู่ที่ 09:40 แล้วอีกกี่นาทีถึง 10:00 นะ? 🤔",
-    "ทำทีละก้าว: จาก 09:40 กด +5 สี่ครั้ง (รวม 20 นาที) จะถึง 10:00 พอดี แล้วเหลืออีก 35 − 20 นาที ลองกดต่อให้ครบแล้วกดตรวจ 💡"
+  /* ---- v2: math lesson 2 step 3 (add fractions, same denominator, sum ≤ 1) ---- */
+  fraction_addition_mismatch: [
+    "ลองนับชิ้นที่พี่กินกับชิ้นที่น้องกินรวมกันดูสิ ระบายสีครบทุกชิ้นที่กินไปหรือยังนะ? 🍕",
+    "ถ้าพี่กิน 1 ชิ้น น้องกินอีก 2 ชิ้น จากถาดที่หั่น 4 ชิ้นเท่าๆ กัน ทั้งคู่กินไปกี่ชิ้นแล้วนะ? 🤔",
+    "ระบายให้ได้ 1 ชิ้น (ของพี่) + 2 ชิ้น (ของน้อง) = 3 ชิ้น จากถาดที่หั่นไว้ 4 ชิ้น แล้วกดตรวจ 💡"
   ],
-  time_subtraction_base100: [
-    "ลองให้เข็มยาวเดินจริงๆ จาก 13:20 ไปถึง 14:05 แล้วดูตัวเลขนาทีที่เดินไปแล้ว ตรงกับที่หนูตอบไหมนะ? 👀",
-    "อย่าเอาเลข 1405 ลบ 1320 นะ เพราะ 1 ชั่วโมงมี 60 นาที ไม่ใช่ 100 นาที ลองแบ่งเป็นสองช่วง: จาก 13:20 ไป 14:00 ก่อน แล้วค่อยไป 14:05 ⏳",
-    "13:20 ไป 14:00 ใช้ 40 นาที แล้วจาก 14:00 ไป 14:05 ใช้อีก 5 นาที เอามารวมกันจะได้กี่นาทีนะ ลองเลือกตัวเลือกใหม่ 💡"
+  fraction_add_denominators: [
+    "ดูถาดพิซซ่าสิ ตอนนี้ถาดถูกหั่นเป็นกี่ชิ้น? หลังกินเสร็จ จำนวนชิ้นที่หั่นเปลี่ยนไปไหมนะ? 👀",
+    "ตัวล่างบอกว่าหั่นถาดเป็นกี่ชิ้น เวลาเรากินพิซซ่าเพิ่ม ถาดไม่ได้ถูกหั่นใหม่เป็นชิ้นเล็กลงนะ แล้วตัวล่างควรเปลี่ยนไหม? 🤔",
+    "บวกเศษส่วนที่ตัวส่วนเท่ากัน ให้บวกแค่ตัวบน (1 + 2 = 3) ส่วนตัวล่างคงเดิม (4) เพราะถาดยังหั่น 4 ชิ้นเท่าเดิม 💡"
+  ],
+  /* ---- v2: math lesson 3 (weight & volume) ---- */
+  weight_unit_confusion: [
+    "ดูเข็มบนหน้าปัดเครื่องชั่งสิ ตอนนี้ชี้เลยเลข 1 กิโลกรัมไปแล้วกี่ขีดนะ? ⚖️",
+    "ถุงใหญ่หนัก 1 กิโลกรัม ถุงเล็กหนัก 1 ขีด ถ้าแม่อยากได้ 1 กิโลกรัม 3 ขีด ต้องใช้ถุงใหญ่กี่ถุง ถุงเล็กกี่ถุงนะ? 🛍️",
+    "ใส่ถุง 1 กิโลกรัม 1 ถุง แล้วใส่ถุง 1 ขีดเพิ่มอีก 3 ถุง เข็มจะชี้ที่ 1 กิโลกรัม 3 ขีดพอดี แล้วกดตรวจ 💡"
+  ],
+  kg_g_conversion: [
+    "ดูตัวเลขเล็กๆ บนหน้าปัดเครื่องชั่งสิ ตรงเลข 1 กิโลกรัมเขียนไว้ว่ากี่กรัมนะ? 👀",
+    "1 ขีดคือ 100 กรัม เหมือนเหรียญ 1 บาทกับสตางค์ ถ้า 1 กิโลกรัมมี 10 ขีด แล้ว 1 กิโลกรัมจะมีกี่กรัมนะ? 🤔",
+    "1 กิโลกรัม = 1,000 กรัม และ 3 ขีด = 300 กรัม เอามารวมกันได้กี่กรัม ลองเลือกใหม่นะ 💡"
+  ],
+  litre_ml_confusion: [
+    "ดูขีดบนเหยือกสิ ตรงขีด 1 ลิตรเขียนไว้ว่ากี่มิลลิลิตร แล้วตอนนี้นมอยู่ที่ขีดไหนนะ? 🥛",
+    "ถ้วยตวง 1 ถ้วยจุ 250 มิลลิลิตร ลองนับดูว่าเทกี่ถ้วยจึงได้ 1 ลิตร แล้วต้องเพิ่มอีกเท่าไรถึงจะได้ 1 ลิตร 250 มิลลิลิตร 🤔",
+    "1 ลิตร = 1,000 มิลลิลิตร = 4 ถ้วยตวง ต้องการ 1 ลิตร 250 มิลลิลิตร จึงต้องเทอีก 1 ถ้วย รวม 5 ถ้วย 💡"
+  ],
+  smaller_unit_fewer_count: [
+    "ลองดูขนาดช้อนโต๊ะเทียบกับถ้วยตวงสิ ช้อนตักนมได้มากกว่าหรือน้อยกว่าถ้วยนะ? 🥄",
+    "เหมือนตักน้ำใส่โอ่งด้วยแก้วเล็กกับขันใหญ่ ใช้แก้วเล็กต้องตักกี่รอบเมื่อเทียบกับขันนะ? 🪣",
+    "ภาชนะยิ่งเล็ก ยิ่งต้องตักหลายครั้งถึงจะได้ปริมาณเท่าเดิม ลองเลือกคำตอบใหม่นะ 💡"
+  ],
+  mixed_unit_subtraction: [
+    "ดูเข็มบนเครื่องชั่งตอนนี้สิ แป้งที่เหลือหนักเท่าไร ตรงกับคำตอบที่หนูเลือกไหม? ⚖️",
+    "600 กรัมเอา 800 กรัมออกไม่พอใช่ไหม ต้องเอา 1 กิโลกรัมมาแลกเป็นกรัมก่อน เหมือนแลกแบงก์ 1,000 เป็นเหรียญเลยนะ 💰",
+    "เปลี่ยนเป็นกรัมก่อน: 1 กิโลกรัม 600 กรัม = 1,600 กรัม แล้ว 1,600 − 800 = ? ลองเลือกใหม่ 💡"
+  ],
+  /* ---- v2: english lesson 1 (in / on / under) ---- */
+  preposition_on_under_confusion: [
+    "กดฟังประโยคอีกครั้ง แล้วดูว่าลูกหมาควรอยู่ 'ข้างบน' หรือ 'ข้างใต้' ของของชิ้นนั้นนะ? 👂",
+    "on เหมือนแมววางตัวอยู่บนหลังคา ส่วน under เหมือนหลบฝนอยู่ใต้ร่ม ฟังดูว่าประโยคใช้คำไหน แล้วเลือกตำแหน่งให้ตรงนะ ☂️",
+    "on = ข้างบน (แตะอยู่บนผิว) under = ข้างใต้ ฟังคำบอกตำแหน่งในประโยค แล้วเลือกช่องด้านบนหรือด้านล่างของเฟอร์นิเจอร์ให้ตรงกัน 💡"
+  ],
+  preposition_in_on_confusion: [
+    "ดูภาพให้ดีสิ ลูกบอลวางอยู่บนฝากล่อง หรืออยู่ข้างในกล่องนะ? 📦",
+    "in เหมือนปลาที่อยู่ในตู้ปลา ล้อมรอบด้วยตู้ ส่วน on คือวางอยู่ข้างบนผิว ลูกบอลในภาพเป็นแบบไหนนะ? 🐟",
+    "ถ้าของอยู่ข้างในภาชนะใช้ in ถ้าวางอยู่ข้างบนใช้ on ลองดูภาพแล้วเลือกใหม่นะ 💡"
+  ],
+  room_vocab_mismatch: [
+    "กดฟังประโยคอีกครั้ง ตั้งใจฟังชื่อของที่อยู่ท้ายประโยคนะ คือ bed, chair หรือ box? 👂",
+    "bed คือเตียงนอน 🛏️ chair คือเก้าอี้ 🪑 box คือกล่อง 📦 ประโยคพูดถึงของชิ้นไหนนะ?",
+    "ฟังคำสุดท้ายของประโยค แล้วไปที่เฟอร์นิเจอร์ชิ้นนั้นก่อน จากนั้นค่อยเลือกตำแหน่ง on / in / under 💡"
+  ],
+  english_sentence_order: [
+    "ลองกดฟังประโยคที่หนูต่อไว้ ฟังแล้วบอกได้ไหมว่าใครอยู่ตรงไหน? 👂",
+    "ดูภาพให้ดีว่าแมวอยู่ข้างบน ข้างใน หรือข้างใต้ของเก้าอี้ แล้วเลือกคำบอกตำแหน่งให้ตรงกับภาพนะ 🐱",
+    "เรียงโครงสร้างแบบนี้จ้า: [ใคร] + [is] + [คำบอกตำแหน่ง] + [สถานที่] ลองจัดใหม่ดูนะ 💡"
+  ],
+  /* ---- v2: english lesson 3 (classroom language) ---- */
+  command_meaning_mismatch: [
+    "กดฟังคำสั่งของคุณครูอีกครั้ง ตั้งใจฟังคำที่บอกให้ 'ทำอะไร' นะ 👂",
+    "open แปลว่าเปิด sit down แปลว่านั่งลง ส่วน don't แปลว่า 'อย่า' ลองฟังว่าคำสั่งไหนมีคำพวกนี้บ้างนะ 🤔",
+    "Open your book = เปิดหนังสือ, Sit down = นั่งลง, Don't eat in class = ห้ามกินในห้องเรียน ลองเลือกภาพใหม่นะ 💡"
+  ],
+  polite_request_missing: [
+    "ลองนึกว่าหนูเป็นคุณครู ถ้านักเรียนพูดแบบนี้ ฟังแล้วสุภาพไหมนะ? 🤔",
+    "เวลาขออนุญาตผู้ใหญ่ เราไม่ออกคำสั่ง แต่ใช้คำถามขออนุญาตและคำว่า please ลองหาประโยคที่ขอแบบนั้นนะ 🙏",
+    "ขออนุญาตให้ขึ้นต้นด้วย May I ... ? และลงท้ายด้วย please ลองเลือกใหม่นะ 💡"
+  ],
+  request_meaning_confusion: [
+    "ตอนนี้หนูอยู่ในห้องหรืออยู่นอกห้องนะ แล้วอยากออกไปข้างนอกหรืออยากเข้ามาข้างใน? 🚪",
+    "go out คือออกไปข้างนอก ส่วน come in คือเข้ามาข้างใน หนูอยากไปเข้าห้องน้ำ ต้องใช้คำไหนนะ? 🚻",
+    "อยากออกไปข้างนอกใช้ go out จึงพูดว่า May I go out, please? ลองเลือกใหม่นะ 💡"
+  ],
+  request_sentence_order: [
+    "ลองกดฟังประโยคที่หนูต่อไว้ ฟังแล้วเหมือนคำถามขอความช่วยเหลือที่สุภาพไหม? 👂",
+    "ประโยคขอร้องให้ช่วย ขึ้นต้นด้วย Can you ... แล้วบอกว่าให้ช่วยทำอะไร และจบด้วยคำสุภาพนะ 🙏",
+    "ลองเรียงแบบนี้: [Can] + [you] + [help] + [me,] + [please?] 💡"
   ],
   sun_moves_around_earth: [
     "ลองดูแบบจำลองสิ ตอนกดหมุนโลก อะไรเป็นสิ่งที่ขยับ ดวงอาทิตย์หรือโลกนะ? 👀",
@@ -762,26 +835,6 @@ const SOCRATIC_RULES = {
     "ลองสังเกตตอนปิดดวงอาทิตย์ พืช ความอบอุ่น และแผงโซลาร์เซลล์เปลี่ยนไปยังไงบ้างนะ? 🌱",
     "กังหันลมหมุนได้เพราะลม เขื่อนผลิตไฟฟ้าจากน้ำที่ไหล และแผงโซลาร์เซลล์ใช้แสงอาทิตย์ ลองนึกถึงของที่หนูเลือกว่าช่วยผลิตไฟฟ้าได้จริงไหม ⚡",
     "แหล่งพลังงานธรรมชาติที่ใช้ผลิตไฟฟ้าได้ในโจทย์นี้มี 3 อย่าง คือ ลม น้ำ และแสงอาทิตย์ ส่วนก้อนหินกับช้อนไม้ผลิตไฟฟ้าเองไม่ได้ ลองเลือกใหม่ 💡"
-  ],
-  routine_time_mismatch: [
-    "กดปุ่ม 🔊 ฟังอีกครั้ง แล้วตั้งใจฟังตัวเลขที่ได้ยินนะ ตรงกับเวลาที่หนูเลือกไหม? 👂",
-    "o'clock คือเวลาตรงๆ เข็มยาวชี้เลข 12 ส่วน thirty คือครึ่งชั่วโมง เข็มยาวชี้เลข 6 ลองดูเข็มยาวของนาฬิกาแต่ละเรือนเทียบกัน ⏰",
-    "ฟังทีละประโยค: six o'clock = เข็มยาวเลข 12 เข็มสั้นเลข 6, seven thirty = เข็มยาวเลข 6 เข็มสั้นอยู่กลางระหว่าง 7 กับ 8, nine o'clock = เข็มสั้นเลข 9 ลองเลือกใหม่นะ 💡"
-  ],
-  time_preposition_in_at: [
-    "ลองอ่านประโยคออกเสียงดูสิ ตรงหน้าเวลา (เช่น four thirty, seven o'clock) ฟังแล้วเหมือนเราใช้คำเชื่อมถูกไหมนะ? 👂",
-    "เวลาบอกจุดเวลาบนนาฬิกา เราใช้ at เสมอ เช่น at six o'clock ส่วน in เอาไว้ใช้กับช่วงเวลายาวๆ เช่น in the morning ลองเปลี่ยนคำเชื่อมดูนะ ⏰",
-    "เปลี่ยนจาก in เป็น at แล้วอ่านใหม่: ... at four thirty / ... at seven o'clock ลองเลือกหรือต่อประโยคใหม่เลย 💡"
-  ],
-  routine_meaning_confusion: [
-    "ดูภาพให้ดีสิ เด็กในภาพกำลังทำอะไรอยู่นะ ตรงกับประโยคที่หนูเลือกไหม? ✏️",
-    "ในภาพมีสมุดกับหนังสือ เด็กกำลังทำการบ้านอยู่ ไม่ได้เข้านอนเลย ลองกดฟังประโยคทั้งสามแล้วดูว่าประโยคไหนพูดถึงการบ้าน 📚",
-    "ประโยคที่พูดถึงการบ้านต้องมีคำว่า do my homework ลองหาประโยคนั้นแล้วดูคำเชื่อมเวลาด้วยนะ 💡"
-  ],
-  routine_sentence_order: [
-    "ลองกดฟังประโยคที่หนูต่อไว้ ฟังแล้วเป็นประโยคที่บอกว่าเด็กคนนี้ทำอะไรตอนกี่โมงหรือเปล่า? 👂",
-    "ประโยคกิจวัตรเรียงแบบนี้: ใครทำอะไร + at + เวลา คำไหนบอกว่ากำลังกินอะไร และเวลาที่เห็นในนาฬิกาคือกี่โมงนะ 🍳",
-    "ลองเรียงแบบนี้: [I eat] + [breakfast] + [at] + [seven] + [o'clock.] อย่าลืมว่านาฬิกาในภาพคือ 7:00 ไม่ใช่ eight 💡"
   ],
   general_hint: [
     "ลองสังเกตสิ่งที่อยู่ตรงหน้าจอทีละส่วนดูนะ พี่ม่อนเอาใจช่วยอยู่!",
@@ -818,19 +871,19 @@ function logMisconception(subject, step, tag, actionDesc) {
 
 function buildSystemPrompt(subject, tag, actionDesc) {
   const goalMap3 = {
-    math: "เข้าใจว่าเวลา 1 ชั่วโมงมี 60 นาที (ไม่ใช่ 100) เข็มสั้นค่อยๆ ขยับตามเข็มยาว และหาระยะเวลาโดยนับต่อข้ามเลข 12 ได้",
+    math: "อ่านเครื่องชั่งเป็นกิโลกรัมและขีด/กรัม ตวงเป็นลิตรและมิลลิลิตร เข้าใจว่า 1 กิโลกรัม = 1,000 กรัม, 1 ขีด = 100 กรัม, 1 ลิตร = 1,000 มิลลิลิตร และแก้โจทย์ที่ต้องแลกหน่วยก่อนลบได้",
     science: "เข้าใจว่ากลางวัน-กลางคืนเกิดจากโลกหมุนรอบตัวเอง ดวงอาทิตย์ขึ้นทางทิศตะวันออกตกทางทิศตะวันตก และดวงอาทิตย์สำคัญต่อพืช ความอบอุ่น และไฟฟ้า",
-    english: "เข้าใจการบอกเวลากิจวัตรประจำวันด้วย at (at seven o'clock) และประโยค What time do you ...? / I ... at ..."
+    english: "ทำตามคำสั่งในห้องเรียน (Open your book. / Sit down, please. / Don't eat in class.) ขออนุญาตอย่างสุภาพ (May I go out, please?) และขอความช่วยเหลือ (Can you help me, please?)"
   };
   const goalMap2 = {
-    math: "เข้าใจว่าเศษส่วนคือส่วนที่เท่าๆ กันของทั้งหมด (ตัวล่างคือจำนวนชิ้นที่หั่น ตัวบนคือจำนวนชิ้นที่เอา) ตัวหารมากชิ้นยิ่งเล็ก และ 1/2 = 2/4",
+    math: "เข้าใจว่าเศษส่วนคือส่วนที่เท่าๆ กันของทั้งหมด (ตัวล่างคือจำนวนชิ้นที่หั่น ตัวบนคือจำนวนชิ้นที่เอา) เศษส่วนที่ตัวเศษเท่ากัน ตัวส่วนยิ่งมากชิ้นยิ่งเล็ก และบวกเศษส่วนที่ตัวส่วนเท่ากันโดยบวกเฉพาะตัวเศษ (1/4 + 2/4 = 3/4)",
     science: "เข้าใจว่าไฟฟ้าเปลี่ยนเป็นพลังงานรูปอื่นได้ (กล ความร้อน แสง เสียง) เครื่องใช้ไฟฟ้าหนึ่งชิ้นเปลี่ยนได้หลายรูปพร้อมกัน",
-    english: "เข้าใจการใช้ a / an (ดูที่เสียงต้นคำ) และ some (นามนับไม่ได้/พหูพจน์) และต่อประโยคสั่งอาหาร I'd like ... please"
+    english: "เข้าใจการใช้ a / an (ดูที่เสียงต้นคำ) และ some (นามนับไม่ได้/พหูพจน์) และต่อประโยคบอกความต้องการ I want ... please"
   };
   const goalMap = {
-    math: "เข้าใจการหารว่าคือการแบ่งกลุ่มละเท่าๆ กัน และเข้าใจเหตุผลว่าทำไมเศษต้องน้อยกว่าตัวหารเสมอ",
+    math: "เข้าใจการหารว่าคือการแบ่งกลุ่มละเท่าๆ กัน เข้าใจเหตุผลว่าทำไมเศษต้องน้อยกว่าตัวหารเสมอ และแจกหลักสิบก่อนแล้วแตกเป็นหน่วย (แนวคิดหารยาว)",
     science: "เข้าใจว่าแม่เหล็กดูดเฉพาะสารแม่เหล็ก (เช่น เหล็ก) ไม่ใช่โลหะทุกชนิด และขั้วเหมือนกันผลักกัน ขั้วต่างกันดูดกัน",
-    english: "เข้าใจความหมายของ Prepositions (opposite, between, next to) จากความสัมพันธ์เชิงพื้นที่บนแผนที่จริง"
+    english: "บอกตำแหน่งของสิ่งของด้วย in / on / under และถาม-ตอบ Where is the ...? It is in/on/under ..."
   };
   return `คุณคือ "พี่ม่อน (P'Mon)" ติวเตอร์ AI ผู้ใจดีสำหรับนักเรียน ป.3 (อายุ 9 ขวบ)
 - วิชา: ${subject}
@@ -989,7 +1042,9 @@ function requestManualHint(skipUserEcho = false) {
 
   let tag = 'general_hint';
   if (lesson >= 2) { triggerSocraticHint((lesson === 2 ? getLesson2HintTag : getLesson3HintTag)(sub, step), 'นักเรียนกดปุ่มขอคำใบ้'); return; }
-  if (sub === 'math') {
+  if (sub === 'math' && step === 3) {
+    tag = packHintTag();
+  } else if (sub === 'math') {
     const st = appState.stageState.math[step];
     const sum = st.boxes.reduce((a, b) => a + b, 0);
     const rem = st.total - sum;
@@ -1001,8 +1056,8 @@ function requestManualHint(skipUserEcho = false) {
     if (step === 1) tag = 'all_metals_magnetic';
     else if (step === 2) tag = 'like_poles_attract_confusion';
   } else if (sub === 'english') {
-    if (step === 1) tag = 'confuse_opposite_next_to';
-    else if (step === 2) tag = 'misunderstand_between';
+    if (step === 1) tag = 'preposition_on_under_confusion';
+    else if (step === 2) tag = 'preposition_in_on_confusion';
     else tag = 'english_sentence_order';
   }
   triggerSocraticHint(tag, 'นักเรียนกดปุ่มขอคำใบ้');
@@ -1011,10 +1066,23 @@ function requestManualHint(skipUserEcho = false) {
 /* ============================================================================
    4. NAVIGATION & STAGE CONTROLLER
 ============================================================================ */
+// A new subject/lesson starts a fresh chat, so hints from another lesson never stay on screen.
+function startLessonChat(sub, lesson) {
+  stopSpeaking();
+  appState.tutorChat.messages = [{
+    id: ++msgSeq + Date.now() * 1000,
+    sender: 'ai',
+    text: `มาเริ่ม${getSubjectLabel(sub)} บทที่ ${lesson}: ${LESSON_META[sub][lesson]} กันเลย! ลองลงมือทำบนจอได้เลยนะ ถ้าติดตรงไหนกดขอคำใบ้จากพี่ม่อนได้เสมอ ✨`,
+    hintLevel: 0
+  }];
+}
+
 function switchSubject(sub) {
   playTone('click');
+  const changed = appState.sessionState.activeSubject !== sub;
   appState.sessionState.activeSubject = sub;
   appState.sessionState.attemptCountInCurrentStep = 0;
+  if (changed) startLessonChat(sub, curLesson(sub));
   saveState();
   renderAll();
 }
@@ -1030,9 +1098,11 @@ function goToStep(stepNum) {
 
 function switchLesson(sub, lesson) {
   playTone('click');
+  const changed = appState.sessionState.activeSubject !== sub || curLesson(sub) !== lesson;
   appState.sessionState.activeSubject = sub;
   appState.sessionState.activeLessons[sub] = lesson;
   appState.sessionState.attemptCountInCurrentStep = 0;
+  if (changed) startLessonChat(sub, lesson);
   saveState();
   renderAll();
 }
@@ -1044,13 +1114,13 @@ function goNextStep() {
     goToStep(cur + 1);
   } else if (curLesson(sub) < 3) {
     const nl = curLesson(sub) + 1;
-    addTutorMessage('ai', `เก่งมาก! จบบทที่ ${nl - 1} วิชา${getSubjectLabel(sub)}แล้ว ไปลุยบทที่ ${nl} กันต่อเลย 🚀`);
     switchLesson(sub, nl);
+    addTutorMessage('ai', `เก่งมาก! จบบทที่ ${nl - 1} วิชา${getSubjectLabel(sub)}แล้ว ไปลุยบทที่ ${nl} กันต่อเลย 🚀`);
   } else {
     // Rotate to next uncompleted subject or celebrate
     const nextSub = sub === 'math' ? 'science' : sub === 'science' ? 'english' : 'math';
-    addTutorMessage('ai', `สุดยอดมาก! หนูพิชิตวิชา${getSubjectLabel(sub)}ครบทุกด่านแล้ว ลองไปลุยวิชาอื่นต่อกันไหม? 🌟`);
     switchSubject(nextSub);
+    addTutorMessage('ai', `สุดยอดมาก! หนูพิชิตวิชา${getSubjectLabel(sub)}ครบทุกด่านแล้ว ลองไปลุยวิชาอื่นต่อกันไหม? 🌟`);
   }
 }
 
@@ -1082,13 +1152,13 @@ function completeCurrentStep(insightText) {
     if (sub === 'science' && step >= 2) cm.science_magnetic_materials = 'mastered';
     if (sub === 'english' && step >= 2) cm.english_spatial_prepositions = 'mastered';
   } else if (lesson === 2 && step >= 3) {
-    if (sub === 'math') cm.math_fractions_equivalence = 'mastered';
+    if (sub === 'math') cm.math_fractions_compare_add = 'mastered';
     if (sub === 'science') cm.science_energy_transformation = 'mastered';
     if (sub === 'english') cm.english_contextual_ordering = 'mastered';
   } else if (lesson === 3 && step >= 3) {
-    if (sub === 'math') cm.math_time_elapsed = 'mastered';
+    if (sub === 'math') cm.math_weight_volume = 'mastered';
     if (sub === 'science') cm.science_earth_sun_daynight = 'mastered';
-    if (sub === 'english') cm.english_daily_routine_time = 'mastered';
+    if (sub === 'english') cm.english_classroom_language = 'mastered';
   }
 
   saveState();
@@ -1172,6 +1242,7 @@ function cookieSVG(size = 28) {
 
 function renderMathStage() {
   const step = curStep('math');
+  if (step === 3) { renderPackStage(); return; }
   const st = appState.stageState.math[step];
   const badge = document.getElementById('stage-badge');
   badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full mb-1 bg-blue-100 text-blue-700';
@@ -1180,7 +1251,7 @@ function renderMathStage() {
   const titles = {
     1: 'ด่าน 1: ความหมายของการหารเท่าๆ กัน (12 ÷ 3)',
     2: 'ด่าน 2: เมื่อขนมแบ่งไม่ลงตัว (14 ÷ 4)',
-    3: 'ด่าน 3: จับผิดน้องหมี! (15 ÷ 4)'
+    3: 'ด่าน 3: แกะแพ็กสิบช่วยน้องหมี! (53 ÷ 4)'
   };
   const scenarios = {
     1: '🍪 <strong>สถานการณ์:</strong> มีคุกกี้ <strong>12 ชิ้น</strong> ต้องการแบ่งใส่ <strong>3 กล่อง</strong> ให้เพื่อน 3 คนได้เท่ากันเป๊ะ! ลองกดปุ่ม <code>+</code> ใส่คุกกี้ลงกล่องดูสิ',
@@ -1194,7 +1265,9 @@ function renderMathStage() {
   const remaining = st.total - sumInBoxes;
   const divisor = st.boxes.length;
   const allEqual = new Set(st.boxes).size === 1;
-  const eqQuotient = allEqual ? st.boxes[0] : '?';
+  // Only show a quotient/remainder once cookies are really shared equally (never "12 ÷ 3 = 0 เหลือเศษ 12")
+  const shared = allEqual && sumInBoxes > 0;
+  const eqQuotient = shared ? st.boxes[0] : '?';
 
   let stageHTML = `
     <!-- Tray -->
@@ -1213,10 +1286,11 @@ function renderMathStage() {
       <span class="text-sm text-blue-700 font-semibold block mb-1">สมการมีชีวิต (เปลี่ยนตามสิ่งที่หนูจัดจริง!)</span>
       <div class="text-2xl sm:text-3xl font-bold text-blue-900 tracking-wide">
         ${st.total} ÷ ${divisor} =
-        <span class="inline-block px-3 py-0.5 rounded-xl ${allEqual && st.boxes[0] > 0 ? 'bg-white border-2 border-blue-400 text-blue-700' : 'bg-amber-100 text-amber-700'}">${eqQuotient}</span>
-        ${remaining > 0 || step >= 2 ? `<span class="text-lg font-semibold text-slate-600 ml-2">เหลือเศษ <span class="px-2.5 py-0.5 rounded-xl bg-white border-2 border-amber-300 text-amber-700">${remaining}</span></span>` : ''}
+        <span id="eq-quotient" class="inline-block px-3 py-0.5 rounded-xl ${shared ? 'bg-white border-2 border-blue-400 text-blue-700' : 'bg-amber-100 text-amber-700'}">${eqQuotient}</span>
+        ${shared && (remaining > 0 || step >= 2) ? `<span class="text-lg font-semibold text-slate-600 ml-2">เหลือเศษ <span id="eq-remainder" class="px-2.5 py-0.5 rounded-xl bg-white border-2 border-amber-300 text-amber-700">${remaining}</span></span>` : ''}
       </div>
       ${!allEqual ? '<p class="text-xs text-amber-700 mt-1 font-medium">⚠️ ตอนนี้แต่ละกล่องยังได้ไม่เท่ากัน สมการเลยยังหาคำตอบไม่ได้นะ</p>' : ''}
+      ${sumInBoxes === 0 ? '<p class="text-xs text-blue-700 mt-1 font-medium">👆 เริ่มแจกคุกกี้ลงกล่องก่อน แล้วสมการจะบอกคำตอบตามที่หนูจัดจริง</p>' : ''}
     </div>
 
     <!-- Boxes Grid -->
@@ -1264,11 +1338,8 @@ function renderMathStage() {
 
   document.getElementById('interactive-stage').innerHTML = stageHTML;
 
-  if ((step === 1 || step === 3) && st.solved) {
-    const msg = step === 1
-      ? 'การหาร 12 ÷ 3 = 4 หมายถึง แบ่ง 12 ชิ้น ออกเป็น 3 กลุ่มเท่าๆ กัน ได้กลุ่มละ 4 ชิ้นพอดี!'
-      : 'เก่งมาก! กฎเหล็กของการหารคือ "เศษต้องน้อยกว่าตัวหารเสมอ" ถ้าเศษยังมากกว่าหรือเท่ากับ 4 แปลว่าเรายังแจกเพิ่มได้อีก!';
-    completeCurrentStep(msg);
+  if (step === 1 && st.solved) {
+    completeCurrentStep('การหาร 12 ÷ 3 = 4 หมายถึง แบ่ง 12 ชิ้น ออกเป็น 3 กลุ่มเท่าๆ กัน ได้กลุ่มละ 4 ชิ้นพอดี!');
   } else if (step === 2 && st.solved && st.reflectionOk) {
     completeCurrentStep('ยอดเยี่ยม! 14 ÷ 4 = 3 เศษ 2 เพราะแจกให้ 4 กล่องเท่าๆ กันได้มากสุดกล่องละ 3 ชิ้น เหลืออีก 2 ชิ้นซึ่งน้อยกว่า 4 จึงแบ่งเท่าๆ กันต่อไม่ได้แล้ว');
   }
@@ -1293,13 +1364,125 @@ function resetMathStep() {
   const step = curStep('math');
   if (step === 1) appState.stageState.math[1] = { total: 12, boxes: [0, 0, 0], solved: false, reflectionOk: false };
   if (step === 2) appState.stageState.math[2] = { total: 14, boxes: [0, 0, 0, 0], solved: false, reflectionOk: false };
-  if (step === 3) appState.stageState.math[3] = { total: 15, boxes: [2, 2, 2, 2], solved: false, reflectionOk: false };
+  if (step === 3) appState.stageState.math[3] = initPackStage();
   saveState();
   renderMathStage();
 }
 
+/* ---- Math L1 step 3: 53 ÷ 4 with packs of ten (ค 1.1 ป.3/7 — the idea behind long division) ---- */
+const PACK_TOTAL = 53, PACK_DIVISOR = 4;
+function initPackStage() {
+  // Bear's mistake: one pack in every box, then stopped with 1 pack + 3 loose (= 13) left on the tray
+  return { packs: 1, loose: 3, boxes: [[1, 0], [1, 0], [1, 0], [1, 0]], solved: false };
+}
+const packVal = b => b[0] * 10 + b[1];
+function packTrayValue(st) { return st.packs * 10 + st.loose; }
+
+function packSVG(size = 34) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" class="inline-block" aria-hidden="true">
+    <rect x="3" y="5" width="30" height="27" rx="5" fill="#93C5FD" stroke="#1D4ED8" stroke-width="2.5"/>
+    <rect x="3" y="5" width="30" height="8" rx="4" fill="#60A5FA" stroke="#1D4ED8" stroke-width="2.5"/>
+    <text x="18" y="27" text-anchor="middle" font-size="12" font-weight="800" fill="#1E3A8A">10</text></svg>`;
+}
+
+function renderPackStage() {
+  const st = appState.stageState.math[3];
+  setStageHeader('คณิตศาสตร์ ป.3 • การหารและเศษ', 'bg-blue-100 text-blue-700', 'ด่าน 3: แกะแพ็กสิบช่วยน้องหมี! (53 ÷ 4)',
+    '🧸 <strong>น้องหมีมีคุกกี้ 53 ชิ้น</strong> (แพ็กละ 10 ชิ้น 5 แพ็ก กับชิ้นเดี่ยว 3 ชิ้น) แบ่งใส่ <strong>4 กล่อง</strong> แล้วบอกว่า <em>"ได้กล่องละ 1 แพ็ก เหลือเศษ 13 ชิ้น!"</em> เอ๊ะ... ถูกไหมนะ? ช่วยน้องหมีแบ่งต่อให้ถูกต้องสิ (แพ็กที่แบ่งไม่ได้ <strong>แกะออก</strong> เป็นชิ้นเดี่ยวได้นะ)');
+
+  const tray = packTrayValue(st);
+  const vals = st.boxes.map(packVal);
+  const allEqual = new Set(vals).size === 1;
+  const shared = allEqual && vals[0] > 0;
+  const btn = (fn, label, dis, cls) => `<button onclick="${fn}" ${dis ? 'disabled' : ''} class="touch-btn px-2.5 h-11 rounded-xl font-bold text-sm disabled:opacity-40 ${cls}">${label}</button>`;
+  let html = `
+    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span class="font-bold text-amber-900">🍽️ บนถาด: <span id="tray-packs">${st.packs}</span> แพ็ก กับ <span id="tray-loose">${st.loose}</span> ชิ้นเดี่ยว (รวม <span class="text-xl text-amber-700">${tray}</span> ชิ้น)</span>
+        <button onclick="openPack()" ${st.packs <= 0 ? 'disabled' : ''} class="touch-btn px-4 py-2 rounded-2xl bg-white border-2 border-blue-300 hover:bg-blue-50 text-blue-800 font-bold disabled:opacity-40">📦➜🍪 แกะ 1 แพ็ก (= 10 ชิ้น)</button>
+      </div>
+      <div class="flex flex-wrap gap-2 min-h-[42px] items-center">
+        ${st.packs > 0 ? Array(st.packs).fill(0).map(() => packSVG(36)).join('') : ''}
+        ${st.loose > 0 ? Array(st.loose).fill(0).map(() => cookieSVG(28)).join('') : ''}
+        ${tray === 0 ? '<span class="text-amber-600 text-sm italic">หมดถาดแล้ว!</span>' : ''}
+      </div>
+    </div>
+    <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 text-center">
+      <span class="text-sm text-blue-700 font-semibold block mb-1">สมการมีชีวิต (เปลี่ยนตามสิ่งที่หนูจัดจริง!)</span>
+      <div class="text-2xl sm:text-3xl font-bold text-blue-900 tracking-wide">
+        ${PACK_TOTAL} ÷ ${PACK_DIVISOR} = <span id="eq-quotient" class="inline-block px-3 py-0.5 rounded-xl ${shared ? 'bg-white border-2 border-blue-400 text-blue-700' : 'bg-amber-100 text-amber-700'}">${shared ? vals[0] : '?'}</span>
+        ${shared ? `<span class="text-lg font-semibold text-slate-600 ml-2">เหลือเศษ <span id="eq-remainder" class="px-2.5 py-0.5 rounded-xl bg-white border-2 ${tray < PACK_DIVISOR ? 'border-emerald-400 text-emerald-700' : 'border-rose-400 text-rose-700'}">${tray}</span></span>` : ''}
+      </div>
+      ${!allEqual ? '<p class="text-xs text-amber-700 mt-1 font-medium">⚠️ ตอนนี้แต่ละกล่องยังได้ไม่เท่ากัน สมการเลยยังหาคำตอบไม่ได้นะ</p>' : ''}
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      ${st.boxes.map((b, i) => `
+        <div class="bg-white border-2 ${shared ? 'border-blue-400' : 'border-slate-200'} rounded-2xl p-3 flex flex-col items-center gap-2 shadow-xs">
+          <div class="text-sm font-bold text-slate-600">📦 กล่องที่ ${i + 1} = <span class="text-blue-700">${packVal(b)}</span> ชิ้น</div>
+          <div class="min-h-[60px] flex flex-wrap gap-1 justify-center items-center content-center">
+            ${b[0] > 0 ? Array(b[0]).fill(0).map(() => packSVG(28)).join('') : ''}${b[1] > 0 ? Array(b[1]).fill(0).map(() => cookieSVG(20)).join('') : ''}
+            ${packVal(b) === 0 ? '<span class="text-slate-300 text-sm">ว่าง</span>' : ''}
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 w-full">
+            ${btn(`adjustPackBox(${i}, 'p', 1)`, '+ แพ็ก', st.packs <= 0, 'bg-blue-100 hover:bg-blue-200 text-blue-800')}
+            ${btn(`adjustPackBox(${i}, 's', 1)`, '+ ชิ้น', st.loose <= 0, 'bg-amber-100 hover:bg-amber-200 text-amber-800')}
+            ${btn(`adjustPackBox(${i}, 'p', -1)`, '− แพ็ก', b[0] <= 0, 'bg-slate-100 hover:bg-slate-200 text-slate-700')}
+            ${btn(`adjustPackBox(${i}, 's', -1)`, '− ชิ้น', b[1] <= 0, 'bg-slate-100 hover:bg-slate-200 text-slate-700')}
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
+      <button onclick="resetMathStep()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ เริ่มจากคำตอบน้องหมี</button>
+      <button onclick="checkMathStep()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button>
+    </div>`;
+  document.getElementById('interactive-stage').innerHTML = html;
+
+  if (st.solved) {
+    completeCurrentStep('เก่งมาก! 53 ÷ 4 = 13 เศษ 1 แจกแพ็กสิบก่อน (หลักสิบ) แพ็กที่เหลือแบ่งไม่พอก็แกะเป็นชิ้นเดี่ยว แล้วแจกต่อ (หลักหน่วย) จนเศษน้อยกว่า 4 นี่คือหลักการเดียวกับ "หารยาว" ที่ใช้กับตัวตั้ง 3–4 หลักเลย');
+  }
+}
+
+function adjustPackBox(i, kind, d) {
+  playTone('click');
+  const st = appState.stageState.math[3];
+  const b = st.boxes[i], k = kind === 'p' ? 0 : 1, pool = kind === 'p' ? 'packs' : 'loose';
+  if (d > 0 && st[pool] > 0) { st[pool] -= 1; b[k] += 1; }
+  if (d < 0 && b[k] > 0) { b[k] -= 1; st[pool] += 1; }
+  st.solved = false;
+  saveState(); renderPackStage();
+}
+
+function openPack() {
+  playTone('click');
+  const st = appState.stageState.math[3];
+  if (st.packs <= 0) return;
+  st.packs -= 1; st.loose += 10; st.solved = false;
+  saveState(); renderPackStage();
+}
+
+function packHintTag() {
+  const st = appState.stageState.math[3];
+  const vals = st.boxes.map(packVal);
+  if (new Set(vals).size > 1) return 'division_unequal_groups';
+  if (st.packs > 0 && st.loose < PACK_DIVISOR) return 'division_regroup_tens';
+  if (packTrayValue(st) >= PACK_DIVISOR) return 'remainder_larger_than_divisor';
+  return 'division_not_all_shared';
+}
+
+function checkPackStage() {
+  const st = appState.stageState.math[3];
+  const vals = st.boxes.map(packVal);
+  const desc = `กล่อง: [${vals.join(',')}], ถาด: ${st.packs} แพ็ก ${st.loose} ชิ้น`;
+  if (new Set(vals).size > 1) return wrongMove('math', 3, 'division_unequal_groups', desc);
+  if (vals[0] === 0) return wrongMove('math', 3, 'division_not_all_shared', desc);
+  if (packTrayValue(st) >= PACK_DIVISOR) return wrongMove('math', 3, packHintTag(), desc + ' (เศษยังไม่น้อยกว่า 4)');
+  st.solved = true;
+  saveState(); renderPackStage();
+}
+
 function checkMathStep() {
   const step = curStep('math');
+  if (step === 3) { checkPackStage(); return; }
   const st = appState.stageState.math[step];
   const divisor = st.boxes.length;
   const sum = st.boxes.reduce((a, b) => a + b, 0);
@@ -1640,167 +1823,132 @@ function activateRoverMagnet() {
 }
 
 /* ============================================================================
-   7. SUBJECT 3: ENGLISH (TOWN MAP DETECTIVE)
+   7. SUBJECT 3: ENGLISH — WHERE IS IT? in / on / under  (ต 1.1 ป.3/3–4, ต 1.3 ป.3/1)
 ============================================================================ */
-const TOWN_PLACES = [
-  { id: 'school', name: 'School', icon: '🏫', row: 0, color: 'bg-sky-100 border-sky-400 text-sky-900' },
-  { id: 'park', name: 'Park', icon: '🌳', row: 0, color: 'bg-emerald-100 border-emerald-400 text-emerald-900' },
-  { id: 'library', name: 'Library', icon: '📚', row: 0, color: 'bg-purple-100 border-purple-400 text-purple-900' },
-  { id: 'bakery', name: 'Bakery', icon: '🥐', row: 1, color: 'bg-amber-100 border-amber-400 text-amber-900' },
-  { id: 'hospital', name: 'Hospital', icon: '🏥', row: 1, color: 'bg-rose-100 border-rose-400 text-rose-900' },
-  { id: 'ice_cream', name: 'Ice Cream Shop', icon: '🍦', row: 1, color: 'bg-pink-100 border-pink-400 text-pink-900' }
+const ROOM_THINGS = [
+  { id: 'bed', name: 'bed', icon: '🛏️', canIn: false },
+  { id: 'chair', name: 'chair', icon: '🪑', canIn: false },
+  { id: 'box', name: 'box', icon: '📦', canIn: true }
 ];
+const EN1_CLUE = 'The puppy is under the bed.';
+const EN1_Q = 'Where is the ball?';
+const EN1_OPTIONS = [
+  { id: 'on', text: 'It is on the box.' },
+  { id: 'in', text: 'It is in the box.' },
+  { id: 'under', text: 'It is under the box.' }
+];
+// Shuffled on purpose, with decoys (in / under / the bed.) — tracked by index
+const STEP3_WORD_BANK = ['the chair.', 'is', 'under', 'The cat', 'on', 'in', 'the bed.'];
+const EN1_TARGET = 'The cat is on the chair.';
 
-const STEP3_WORD_BANK = ['The puppy', 'is', 'next to', 'opposite', 'between', 'the hospital.', 'the park.'];
+// Draw one piece of furniture with clickable spots above (on), inside (in, box only) and below (under).
+// `place` = { thing, pos, emoji } puts an animal/ball in one spot.
+function roomThing(t, { clickable = false, place = null, selected = null } = {}) {
+  const here = pos => place && place.thing === t.id && place.pos === pos ? `<span class="text-3xl pop-in" aria-hidden="true">${place.emoji}</span>` : '';
+  const isSel = pos => selected && selected.thing === t.id && selected.pos === pos;
+  const spot = (pos, inner, extra = '') => clickable
+    ? `<button onclick="selectRoomSpot('${t.id}', '${pos}')" aria-label="${pos} the ${t.name}" class="touch-btn w-full rounded-xl border-2 border-dashed ${isSel(pos) ? 'border-amber-500 bg-amber-100' : 'border-slate-300 hover:bg-amber-50'} flex items-center justify-center ${extra}">${inner}</button>`
+    : `<div class="w-full flex items-center justify-center ${extra}">${inner}</div>`;
+  return `
+    <div class="flex flex-col items-center gap-1 bg-white/70 rounded-2xl p-2 border-2 border-slate-200">
+      ${spot('on', here('on') || (clickable ? '<span class="text-xs text-slate-400">ข้างบน</span>' : ''), 'min-h-[48px]')}
+      ${t.canIn ? openBox(t, place && place.thing === t.id && place.pos === 'in' ? place.emoji : '', clickable, isSel('in'))
+        : `<div class="text-6xl leading-none" role="img" aria-label="${t.name}">${t.icon}</div>`}
+      ${spot('under', here('under') || (clickable ? '<span class="text-xs text-slate-400">ข้างใต้</span>' : ''), 'min-h-[48px]')}
+      <div class="font-bold text-slate-700">${t.name}</div>
+    </div>`;
+}
+
+// An open cardboard box: whatever is "in" it peeks out from behind the front face.
+function openBox(t, inside, clickable, selected) {
+  const svg = `<svg viewBox="0 0 100 80" width="96" height="77" role="img" aria-label="${t.name}${inside ? ' with something in it' : ''}">
+    <polygon points="14,30 24,8 76,8 86,30" fill="#FCD34D" stroke="#92400E" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="14" y="22" width="72" height="12" fill="#78350F"/>
+    ${inside ? `<text x="50" y="44" text-anchor="middle" font-size="34">${inside}</text>` : ''}
+    <rect x="8" y="32" width="84" height="44" rx="4" fill="#D97706" stroke="#92400E" stroke-width="3"/>
+    <line x1="8" y1="46" x2="92" y2="46" stroke="#B45309" stroke-width="2"/></svg>`;
+  if (!clickable) return `<div class="leading-none">${svg}</div>`;
+  return `<div class="relative leading-none">${svg}
+    <button onclick="selectRoomSpot('${t.id}', 'in')" aria-label="in the ${t.name}" class="touch-btn absolute left-1/2 -translate-x-1/2 top-[18px] px-2 py-0.5 rounded-lg border-2 border-dashed text-[11px] font-bold ${selected ? 'border-amber-500 bg-amber-100' : 'border-white bg-white/80 text-slate-500'}">ข้างใน</button></div>`;
+}
 
 function renderEnglishStage() {
   const step = curStep('english');
   const st = appState.stageState.english[step];
-  const badge = document.getElementById('stage-badge');
-  badge.className = 'inline-block text-xs font-bold px-3 py-1 rounded-full mb-1 bg-amber-100 text-amber-800';
-  badge.textContent = 'ภาษาอังกฤษ ป.3 • Places & Prepositions in Context';
-
   const titles = {
-    1: 'ด่าน 1: ตามหาลูกหมาฝั่งตรงข้าม (Opposite)',
-    2: 'ด่าน 2: ซ่อนตัวอยู่ตรงกลาง (Between)',
-    3: 'ด่าน 3: ต่อประโยคบอกทางเพื่อน (Next to)'
+    1: 'ด่าน 1: ลูกหมาซ่อนอยู่ตรงไหน? (Listen and find)',
+    2: 'ด่าน 2: Where is the ball? ตอบให้ตรงกับภาพ',
+    3: 'ด่าน 3: ต่อประโยคบอกตำแหน่งของแมว'
   };
-  const clues = {
-    1: { en: 'My puppy is opposite the bakery.', th: 'ฟังเสียงคำใบ้ แล้วคลิกเลือกตึกที่ลูกหมาซ่อนอยู่บนแผนที่ได้เลย!' },
-    2: { en: 'The puppy is between the school and the library.', th: 'ลูกหมาวิ่งหนีไปอีกแล้ว! ลองดูความสัมพันธ์ของคำว่า between บนแผนที่สิ' },
-    3: { en: 'The puppy is next to the hospital.', th: 'ดูตำแหน่งลูกหมา 🐶 ที่ร้านไอศกรีมสิ! มันอยู่ติดกับโรงพยาบาล (Hospital) ลองต่อบล็อกคำศัพท์เพื่อบอกเพื่อนดูนะ' }
+  const hints = {
+    1: `กดฟังประโยค แล้วคลิกช่องที่ลูกหมาซ่อนอยู่ (ข้างบน / ข้างใน / ข้างใต้)<br><span class="text-xl font-bold text-amber-900">"${EN1_CLUE}"</span>`,
+    2: `ดูภาพลูกบอล ⚽ แล้วกดฟังคำถาม เลือกประโยคตอบที่ตรงกับภาพ<br><span class="text-xl font-bold text-amber-900">"${EN1_Q}"</span>`,
+    3: 'ดูภาพแมว 🐱 แล้วต่อบล็อกคำศัพท์เป็นประโยคบอกเพื่อนว่าแมวอยู่ตรงไหน'
   };
+  const listen = step < 3 ? `<button onclick="speakEnglish('${step === 1 ? EN1_CLUE : EN1_Q}')" class="touch-btn px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm flex items-center gap-2"><span>🔊</span><span>ฟังเสียงภาษาอังกฤษ</span></button>` : '';
+  setStageHeader('ภาษาอังกฤษ ป.3 • Where is it? (in / on / under)', 'bg-amber-100 text-amber-800', titles[step],
+    `<div class="flex flex-wrap items-center justify-between gap-3"><p class="text-base">${hints[step]}</p>${listen}</div>`);
 
-  document.getElementById('stage-title').textContent = titles[step];
-  document.getElementById('stage-scenario').innerHTML = `
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <p class="text-sm text-slate-600 mb-1">${clues[step].th}</p>
-        ${step < 3 ? `<p class="text-xl font-bold text-amber-900">"${clues[step].en}"</p>` : ''}
-      </div>
-      ${step < 3 ? `
-        <button onclick="speakEnglish('${clues[step].en}')" class="touch-btn px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm flex items-center gap-2">
-          <span>🔊</span><span>ฟังเสียงภาษาอังกฤษ</span>
-        </button>
-      ` : ''}
-    </div>
-  `;
+  const scene = opts => `<div class="bg-gradient-to-b from-sky-50 to-amber-50 border-2 border-slate-300 rounded-3xl p-4">
+    <div class="grid grid-cols-3 gap-3">${ROOM_THINGS.map(t => roomThing(t, opts)).join('')}</div>
+    <div class="mt-2 h-2 rounded-full bg-amber-700/40" aria-hidden="true"></div></div>`;
 
-  // Render 2D Town Map
-  const topPlaces = TOWN_PLACES.filter(p => p.row === 0);
-  const bottomPlaces = TOWN_PLACES.filter(p => p.row === 1);
-
-  const renderPlaceCard = (p) => {
-    const isSelected = st.selectedPlace === p.id;
-    const showPuppyHere = (step === 1 && st.solved && p.id === 'school')
-      || (step === 2 && st.solved && p.id === 'park')
-      || (step === 3 && p.id === 'ice_cream');
-    const highlightHospital = step === 3 && p.id === 'hospital';
-
-    return `
-      <button onclick="${step < 3 ? `selectMapPlace('${p.id}')` : ''}" class="relative p-3 rounded-2xl border-2 ${p.color} ${isSelected ? 'ring-4 ring-amber-400 scale-[1.02]' : ''} ${highlightHospital ? 'ring-4 ring-indigo-400' : ''} flex flex-col items-center justify-center gap-1 min-h-[104px] transition-all ${step < 3 ? 'hover:shadow-md cursor-pointer' : 'cursor-default'}">
-        <span class="text-3xl">${p.icon}</span>
-        <span class="font-bold text-sm sm:text-base leading-tight">${p.name}</span>
-        ${showPuppyHere ? '<span class="absolute -top-3 -right-2 text-3xl bg-white rounded-full p-1 shadow-md border-2 border-amber-400 pop-in">🐶</span>' : ''}
-      </button>
-    `;
-  };
-
-  let html = `
-    <!-- 2D Interactive Town Map -->
-    <div class="bg-slate-100 border-2 border-slate-300 rounded-3xl p-4 space-y-3">
-      <!-- Top Row -->
-      <div class="grid grid-cols-3 gap-3">
-        ${topPlaces.map(renderPlaceCard).join('')}
-      </div>
-
-      <!-- Main Road -->
-      <div class="bg-slate-700 text-slate-200 rounded-xl py-2 px-4 flex items-center justify-between text-xs font-bold tracking-widest">
-        <span>— — —</span>
-        <span>🛣️ MAIN STREET (ถนนใหญ่)</span>
-        <span>— — —</span>
-      </div>
-
-      <!-- Bottom Row -->
-      <div class="grid grid-cols-3 gap-3">
-        ${bottomPlaces.map(renderPlaceCard).join('')}
-      </div>
-    </div>
-  `;
-
-  if (step === 3) {
-    html += `
+  let html = '';
+  if (step === 1) {
+    html = scene({ clickable: !st.solved, selected: st.spot, place: st.solved ? { thing: 'bed', pos: 'under', emoji: '🐶' } : null });
+  } else if (step === 2) {
+    html = scene({ place: { thing: 'box', pos: 'in', emoji: '⚽' } }) + `
+      <div class="flex flex-col gap-2">${EN1_OPTIONS.map(o => `<div class="flex items-center gap-2">
+        <button onclick="speakEnglish('${o.text}')" aria-label="ฟังประโยค ${o.text}" class="touch-btn px-3 py-2 rounded-xl bg-white border-2 border-amber-300 font-bold">🔊</button>
+        <button onclick="answerWhereBall('${o.id}')" class="touch-btn flex-1 px-4 py-3 rounded-2xl bg-white hover:bg-amber-100 border-2 ${st.choice === o.id ? 'border-amber-500' : 'border-slate-300'} text-left font-bold text-slate-800">${o.text}</button></div>`).join('')}</div>`;
+  } else {
+    html = scene({ place: { thing: 'chair', pos: 'on', emoji: '🐱' } }) + `
       <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="font-bold text-amber-900">🧩 ต่อประโยคบอกตำแหน่งของลูกหมา 🐶:</span>
+          <span class="font-bold text-amber-900">🧩 ต่อประโยคบอกตำแหน่งของแมว 🐱:</span>
           <button onclick="clearSentenceBlocks()" class="text-xs px-3 py-1 bg-white border border-amber-300 rounded-xl font-semibold text-amber-800 hover:bg-amber-100">ล้างประโยค</button>
         </div>
-        <!-- Answer Drop Zone -->
         <div class="min-h-[58px] bg-white border-2 border-dashed border-amber-400 rounded-2xl p-2 flex flex-wrap gap-2 items-center">
           ${st.chosenIdx.length > 0
             ? st.chosenIdx.map((bankIdx, i) => `<button onclick="removeSentenceBlock(${i})" aria-label="เอาคำว่า ${STEP3_WORD_BANK[bankIdx]} ออกจากประโยค" class="px-3.5 py-2 bg-amber-500 text-white font-bold rounded-xl shadow-xs hover:bg-amber-600">${STEP3_WORD_BANK[bankIdx]}</button>`).join('')
             : '<span class="text-slate-400 text-sm px-2">คลิกคำศัพท์ด้านล่างเพื่อเรียงเป็นประโยค...</span>'}
         </div>
-        <!-- Word Bank -->
         <div class="flex flex-wrap gap-2">
-          ${STEP3_WORD_BANK.map((w, bankIdx) => {
-            const used = st.chosenIdx.includes(bankIdx);
-            return `<button onclick="addSentenceBlock(${bankIdx})" ${used ? 'disabled' : ''} class="touch-btn px-4 py-2 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-amber-100 disabled:opacity-35">${w}</button>`;
-          }).join('')}
+          ${STEP3_WORD_BANK.map((w, bankIdx) => `<button onclick="addSentenceBlock(${bankIdx})" ${st.chosenIdx.includes(bankIdx) ? 'disabled' : ''} class="touch-btn px-4 py-2 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-amber-100 disabled:opacity-35">${w}</button>`).join('')}
         </div>
         <div class="flex justify-between items-center pt-1">
           <button onclick="speakEnglish(getChosenSentence())" class="touch-btn px-4 py-2 bg-white border-2 border-amber-400 text-amber-900 font-bold rounded-2xl">🔊 ฟังประโยคที่แต่ง</button>
           <button onclick="checkEnglishStep3()" class="touch-btn px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-sm">ตรวจประโยค ✓</button>
         </div>
-      </div>
-    `;
+      </div>`;
   }
-
   document.getElementById('interactive-stage').innerHTML = html;
 
-  if (step === 1 && st.solved) {
-    completeCurrentStep('เก่งมาก! "opposite" แปลว่าอยู่ฝั่งตรงข้ามกันข้ามถนน (School อยู่ตรงข้ามถนนกับ Bakery)');
-  } else if (step === 2 && st.solved) {
-    completeCurrentStep('เข้าใจเป๊ะ! "between" แปลว่าอยู่ตรงกลางคั่นระหว่างสถานที่ 2 แห่ง (Park อยู่ระหว่าง School และ Library)');
-  } else if (step === 3 && st.solved) {
-    completeCurrentStep('สุดยอด! "next to" คืออยู่ติดกันฝั่งเดียวกัน (The puppy is next to the hospital.)');
+  if (st.solved) {
+    completeCurrentStep({
+      1: 'เก่งมาก! "under" แปลว่าอยู่ข้างใต้ The puppy is under the bed. = ลูกหมาอยู่ใต้เตียง',
+      2: 'เข้าใจเป๊ะ! ถาม Where is the ball? ตอบ It is in the box. เพราะ "in" คืออยู่ข้างใน ส่วน "on" คือวางอยู่ข้างบน',
+      3: 'สุดยอด! "The cat is on the chair." โครงสร้างคือ ใคร + is + in/on/under + ที่ไหน'
+    }[step]);
   }
 }
 
-function selectMapPlace(placeId) {
-  const step = curStep('english');
-  const st = appState.stageState.english[step];
-  st.selectedPlace = placeId;
+function selectRoomSpot(thing, pos) {
+  playTone('click');
+  const st = appState.stageState.english[1];
+  st.spot = { thing, pos };
+  if (thing === 'bed' && pos === 'under') { st.solved = true; saveState(); renderEnglishStage(); return; }
+  saveState(); renderEnglishStage();
+  const tag = thing !== 'bed' ? 'room_vocab_mismatch' : 'preposition_on_under_confusion';
+  wrongMove('english', 1, tag, `เลือก ${pos} the ${thing} แต่เสียงบอกว่า under the bed`);
+}
 
-  if (step === 1) {
-    if (placeId === 'school') {
-      st.solved = true;
-      saveState();
-      renderEnglishStage();
-    } else {
-      playTone('nudge');
-      saveState();
-      renderEnglishStage();
-      // Bakery is bottom row. Bottom-row picks = same side of the street (next to vs opposite confusion).
-      // Top-row picks that aren't School = right side of street but wrong column (position-word context gap).
-      const clickedPlace = TOWN_PLACES.find(p => p.id === placeId);
-      const tag = clickedPlace && clickedPlace.row === 1 ? 'confuse_opposite_next_to' : 'vocab_context_gap';
-      logMisconception('english', 1, tag, `Clicked ${placeId} instead of school (opposite bakery)`);
-      triggerSocraticHint(tag, `คลิกเลือก ${placeId} แทนที่จะเป็นตึกตรงข้าม Bakery`);
-    }
-  } else if (step === 2) {
-    if (placeId === 'park') {
-      st.solved = true;
-      saveState();
-      renderEnglishStage();
-    } else {
-      playTone('nudge');
-      saveState();
-      renderEnglishStage();
-      logMisconception('english', 2, 'misunderstand_between', `Clicked ${placeId} instead of park (between school & library)`);
-      triggerSocraticHint('misunderstand_between', `คลิกเลือก ${placeId} แทนที่จะเป็นตึกตรงกลางระหว่าง School กับ Library`);
-    }
-  }
+function answerWhereBall(id) {
+  const st = appState.stageState.english[2];
+  st.choice = id;
+  if (id === 'in') { st.solved = true; saveState(); renderEnglishStage(); return; }
+  saveState(); renderEnglishStage();
+  wrongMove('english', 2, id === 'on' ? 'preposition_in_on_confusion' : 'preposition_on_under_confusion', `ตอบว่า "It is ${id} the box." แต่ลูกบอลอยู่ในกล่อง`);
 }
 
 function getChosenSentence() {
@@ -1834,32 +1982,32 @@ function clearSentenceBlocks() {
 function checkEnglishStep3() {
   const st = appState.stageState.english[3];
   const sentence = getChosenSentence();
-  if (sentence === 'The puppy is next to the hospital.') {
+  if (sentence === EN1_TARGET) {
     st.solved = true;
     saveState();
     speakEnglish(sentence);
     renderEnglishStage();
-  } else {
-    playTone('nudge');
-    const tag = st.chosenIdx.includes(STEP3_WORD_BANK.indexOf('opposite')) ? 'confuse_opposite_next_to' : 'english_sentence_order';
-    logMisconception('english', 3, tag, `Built sentence: "${sentence}"`);
-    triggerSocraticHint(tag, `เรียงประโยคได้ว่า "${sentence}"`);
+    return;
   }
+  const words = st.chosenIdx.map(i => STEP3_WORD_BANK[i]);
+  const tag = words.includes('in') ? 'preposition_in_on_confusion'
+    : words.includes('under') ? 'preposition_on_under_confusion' : 'english_sentence_order';
+  wrongMove('english', 3, tag, `เรียงประโยคได้ว่า "${sentence}"`);
 }
 
 /* ============================================================================
    7B. LESSON 2 — SHARED HELPERS
 ============================================================================ */
 const LESSON_META = {
-  math:    { 1: '🍪 แบ่งขนม',      2: '🍕 พิซซ่าเศษส่วน', 3: '⏰ นาฬิกา' },
+  math:    { 1: '🍪 แบ่งขนม',      2: '🍕 พิซซ่าเศษส่วน', 3: '⚖️ ชั่ง-ตวงในครัว' },
   science: { 1: '🧲 แม่เหล็ก',     2: '⚡ พลังงานไฟฟ้า',  3: '☀️ โลก-ดวงอาทิตย์' },
-  english: { 1: '🗺️ แผนที่เมือง', 2: '🥐 คาเฟ่ชวนหิว',   3: '🕒 กิจวัตรกับเวลา' }
+  english: { 1: '🏠 อยู่ตรงไหนนะ?', 2: '🥐 คาเฟ่ชวนหิว',   3: '🏫 ภาษาในห้องเรียน' }
 };
 // OBEC (สพฐ.) indicator badges per subject/lesson
 const OBEC_BADGES = {
-  math:    { 1: 'ค 1.1 ป.3/7', 2: 'ค 1.1 ป.3/3, ป.3/4', 3: 'ค 2.1 ป.3/2' },
+  math:    { 1: 'ค 1.1 ป.3/7', 2: 'ค 1.1 ป.3/3, ป.3/4, ป.3/10', 3: 'ค 2.1 ป.3/7, ป.3/9–11' },
   science: { 1: 'ว 2.2 ป.3/2–4', 2: 'ว 2.3 ป.3/1', 3: 'ว 3.1 ป.3/1–3, ว 2.3 ป.3/2' },
-  english: { 1: 'ต 1.1 ป.3/3–4, ต 1.3 ป.3/1', 2: 'ต 1.2 ป.3/3–4', 3: 'ต 1.1 ป.3/3–4, ต 1.2 ป.3/4, ต 3.1 ป.3/1' }
+  english: { 1: 'ต 1.1 ป.3/3–4, ต 1.3 ป.3/1', 2: 'ต 1.2 ป.3/3', 3: 'ต 1.1 ป.3/1, ต 1.2 ป.3/2–3, ต 4.1 ป.3/1' }
 };
 
 function renderObecBadge() {
@@ -1899,7 +2047,8 @@ function fracHTML(n, d, cls = 'text-2xl') {
 }
 
 function getLesson2HintTag(sub, step) {
-  if (sub === 'math') return ['fraction_denominator_confusion', 'larger_denominator_larger_piece', 'equivalent_fraction_mismatch'][step - 1];
+  if (sub === 'math') return step === 3 ? (appState.stageState.math2[3].colored ? 'fraction_add_denominators' : 'fraction_addition_mismatch')
+    : ['fraction_denominator_confusion', 'larger_denominator_larger_piece'][step - 1];
   if (sub === 'science') {
     if (step === 1) return 'heat_vs_wind_confusion';
     if (step === 2) return 'energy_single_form_only';
@@ -1953,12 +2102,12 @@ function renderMath2Stage() {
   const titles = {
     1: 'ด่าน 1: ออเดอร์พิซซ่า 3/4 ถาด',
     2: 'ด่าน 2: ชิ้นไหนใหญ่กว่ากัน? (1/3 เทียบ 1/6)',
-    3: 'ด่าน 3: เศษส่วนที่เท่ากัน (1/2 = ?/4)'
+    3: 'ด่าน 3: กินพิซซ่ารวมกันได้เท่าไร? (1/4 + 2/4)'
   };
   const scenarios = {
     1: '🍕 <strong>ลูกค้าสั่ง:</strong> <em>"ขอพิซซ่า 3/4 ถาด"</em> เลือกปุ่มหั่นพิซซ่าให้ถูกก่อน แล้วคลิกชิ้นที่ลูกค้าต้องการบนถาด',
     2: '⚖️ <strong>พิซซ่า 2 ถาดขนาดเท่ากัน</strong> ถาด A หั่น 3 ชิ้นหยิบ 1 ชิ้น ถาด B หั่น 6 ชิ้นหยิบ 1 ชิ้น <strong>ถาดไหนได้ชิ้นใหญ่กว่า?</strong>',
-    3: '🟰 <strong>ถาดซ้ายคือ 1/2 ถาด</strong> (หั่น 2 ชิ้น หยิบ 1 ชิ้น) ถาดขวาหั่นไว้ 4 ชิ้น คลิกระบายชิ้นให้ได้ <strong>ปริมาณพิซซ่าเท่ากับถาดซ้ายเป๊ะ</strong>'
+    3: '➕ <strong>พิซซ่าถาดเดียวหั่น 4 ชิ้นเท่าๆ กัน</strong> พี่กินไป <strong>1/4 ถาด</strong> น้องกินอีก <strong>2/4 ถาด</strong> คลิกระบายชิ้นที่ <strong>สองคนกินรวมกัน</strong> แล้วดูว่าได้เศษส่วนเท่าไร'
   };
   setStageHeader('คณิตศาสตร์ ป.3 • เศษส่วน', 'bg-blue-100 text-blue-700', titles[step], scenarios[step]);
 
@@ -1995,14 +2144,22 @@ function renderMath2Stage() {
       </div>`;
   } else {
     html = `
-      <div class="flex flex-wrap items-center justify-center gap-4">
-        ${pizzaBox(`ถาดซ้าย • ${fracHTML(1, 2, 'text-xl')}`, pizzaSVG({ slices: 2, picked: [0], size: 190, label: 'ถาดซ้าย หั่น 2 ชิ้น' }))}
-        <div class="text-4xl font-bold text-slate-500" aria-hidden="true">=</div>
-        ${pizzaBox(`ถาดขวา • ${fracHTML(st.picked.length, 4, 'text-xl')}`, pizzaSVG({ slices: 4, picked: st.picked, clickFn: 'togglePizzaSlice', size: 190, label: 'ถาดขวา หั่น 4 ชิ้น' }))}
-      </div>
-      <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 text-center text-lg font-bold text-blue-900">
-        ${fracHTML(1, 2, 'text-2xl')} = ${fracHTML(st.picked.length, 4, 'text-2xl')}
-      </div>
+      <div class="flex flex-wrap items-center justify-center gap-6">
+        ${pizzaBox(`ระบายชิ้นที่กินไป • ${fracHTML(st.picked.length, 4, 'text-xl')}`, pizzaSVG({ slices: 4, picked: st.picked, clickFn: st.colored ? null : 'togglePizzaSlice', size: 210, label: 'ถาดพิซซ่า หั่น 4 ชิ้น' }))}
+        <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 text-center text-lg font-bold text-blue-900 space-y-2">
+          <div class="text-sm font-semibold text-blue-700">สมการมีชีวิต</div>
+          <div>${fracHTML(1, 4, 'text-2xl')} + ${fracHTML(2, 4, 'text-2xl')} = ${fracHTML(st.picked.length || '?', 4, 'text-2xl text-orange-600')}</div>
+          <div class="text-xs text-slate-500">พี่ 1 ชิ้น + น้อง 2 ชิ้น</div>
+        </div>
+      </div>`;
+    html += st.colored && !st.solved ? `
+      <div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+        <p class="font-bold text-indigo-900">🧠 ทำไม 1/4 + 2/4 ได้ 3/4 ไม่ใช่ 3/8?</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button onclick="answerFracAdd('same_whole')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold">ก) ถาดยังหั่นเป็น 4 ชิ้นเท่าเดิม เราแค่นับชิ้นที่กินรวมกัน ตัวส่วนจึงยังเป็น 4</button>
+          <button onclick="answerFracAdd('add_bottom')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-left text-sm font-semibold">ข) ต้องบวกตัวล่างด้วย 4 + 4 = 8 จึงได้ 3/8</button>
+        </div>
+      </div>` : `
       <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
         <button onclick="resetMath2()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ ล้างสี</button>
         <button onclick="checkMath2()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button>
@@ -2014,7 +2171,7 @@ function renderMath2Stage() {
     completeCurrentStep({
       1: '3/4 คือหั่นเป็น 4 ชิ้นเท่าๆ กัน (ตัวล่าง) แล้วหยิบมา 3 ชิ้น (ตัวบน)',
       2: 'เก่งมาก! ยิ่งหั่นเป็นหลายชิ้น แต่ละชิ้นยิ่งเล็กลง 1/3 จึงใหญ่กว่า 1/6',
-      3: 'ยอดเยี่ยม! 1/2 = 2/4 เพราะปริมาณพิซซ่าเท่ากัน แค่หั่นเป็นชิ้นเล็กลงและหยิบมากขึ้น'
+      3: 'ยอดเยี่ยม! 1/4 + 2/4 = 3/4 บวกเศษส่วนที่ตัวส่วนเท่ากัน ให้บวกเฉพาะตัวเศษ ส่วนตัวส่วนคงเดิม เพราะถาดยังหั่นเป็น 4 ชิ้นเท่าเดิม'
     }[step]);
   }
 }
@@ -2038,7 +2195,7 @@ function togglePizzaSlice(i) {
 function resetMath2() {
   playTone('click');
   const step = curStep('math');
-  appState.stageState.math2[step] = step === 1 ? { slices: 0, picked: [], solved: false } : { picked: [], solved: false };
+  appState.stageState.math2[step] = step === 1 ? { slices: 0, picked: [], solved: false } : { picked: [], colored: false, solved: false };
   saveState(); renderMath2Stage();
 }
 
@@ -2049,10 +2206,20 @@ function checkMath2() {
     if (st.slices !== 4) return wrongMove('math', 1, 'fraction_denominator_confusion', `หั่นพิซซ่า ${st.slices || 0} ชิ้น แต่ออเดอร์ 3/4 ต้องหั่น 4 ชิ้น`);
     if (st.picked.length !== 3) return wrongMove('math', 1, 'fraction_denominator_confusion', `หยิบ ${st.picked.length} ชิ้นจาก 4 แต่ออเดอร์คือ 3 ชิ้น`);
   } else if (step === 3) {
-    if (st.picked.length !== 2) return wrongMove('math', 3, 'equivalent_fraction_mismatch', `ระบาย ${st.picked.length}/4 ซึ่งไม่เท่ากับ 1/2`);
+    if (st.picked.length !== 3) return wrongMove('math', 3, 'fraction_addition_mismatch', `ระบาย ${st.picked.length}/4 แต่พี่ 1 ชิ้น + น้อง 2 ชิ้น = 3 ชิ้น`);
+    st.colored = true;
+    saveState(); renderMath2Stage();
+    addTutorMessage('ai', 'ระบายได้ถูกต้องเลย! ลองตอบคำถามชวนคิดด้านล่างหน่อยนะว่าทำไมตัวส่วนยังเป็น 4 🤔');
+    return;
   }
   st.solved = true;
   saveState(); renderMath2Stage();
+}
+
+function answerFracAdd(choice) {
+  const st = appState.stageState.math2[3];
+  if (choice === 'same_whole') { st.solved = true; saveState(); renderMath2Stage(); return; }
+  wrongMove('math', 3, 'fraction_add_denominators', 'ตอบว่า 1/4 + 2/4 = 3/8 (บวกตัวส่วนด้วย)');
 }
 
 function answerPizzaCompare(choice) {
@@ -2246,8 +2413,8 @@ const EN2_ITEMS = {
   ]
 };
 // Shuffled on purpose: contains a duplicate "a" and a decoy "an" (tracked by index, not by text)
-const EN2_BANK = ['some', 'an', 'a', 'please.', "I'd like", 'orange juice,', 'and', 'a', 'sandwich'];
-const EN2_TARGET = "I'd like a sandwich and some orange juice, please.";
+const EN2_BANK = ['some', 'an', 'a', 'please.', 'I want', 'orange juice,', 'and', 'a', 'sandwich'];
+const EN2_TARGET = 'I want a sandwich and some orange juice, please.';
 
 function getCafeSentence() {
   return appState.stageState.english2[3].chosenIdx.map(i => EN2_BANK[i]).join(' ');
@@ -2259,12 +2426,12 @@ function renderEnglish2Stage() {
   const titles = {
     1: 'ด่าน 1: a หรือ an? ฟังเสียงต้นคำ',
     2: 'ด่าน 2: a / an / some ให้ตรงกับภาพ',
-    3: 'ด่าน 3: สั่งอาหารด้วยประโยคของหนู'
+    3: 'ด่าน 3: บอกความต้องการ I want ... please.'
   };
   const hints = {
     1: 'กดปุ่ม 🔊 ฟังชื่ออาหาร แล้วเลือกว่าหน้าคำนี้ใช้ <strong>a</strong> หรือ <strong>an</strong>',
     2: 'ดูภาพให้ดีว่ามีกี่ชิ้น/เป็นอะไร แล้วเลือก <strong>a</strong>, <strong>an</strong> หรือ <strong>some</strong>',
-    3: 'ลูกค้าคิดถึง <strong>แซนด์วิช 1 ชิ้น 🥪 และน้ำส้ม 🍊</strong> ต่อประโยคสั่งอาหารสุภาพ แล้วกดฟังก่อนตรวจ'
+    3: 'ลูกค้าคิดถึง <strong>แซนด์วิช 1 ชิ้น 🥪 และน้ำส้ม 🍊</strong> ต่อประโยคบอกความต้องการแบบสุภาพ (I want ..., please.) แล้วกดฟังก่อนตรวจ'
   };
   setStageHeader('ภาษาอังกฤษ ป.3 • Sunny Café', 'bg-amber-100 text-amber-800', titles[step], `<div class="flex items-center gap-3"><span class="text-3xl" aria-hidden="true">☕</span><p class="text-base">${hints[step]}</p></div>`);
 
@@ -2302,7 +2469,7 @@ function renderEnglish2Stage() {
     completeCurrentStep({
       1: 'เก่งมาก! ใช้ an เมื่อคำขึ้นต้นด้วยเสียงสระ (an apple, an egg) และใช้ a กับเสียงอื่น (a sandwich)',
       2: 'เยี่ยม! a/an ใช้กับของที่นับได้ 1 ชิ้น ส่วน some ใช้กับของที่นับไม่ได้ (milk) หรือมีหลายชิ้น (cookies)',
-      3: "สุดยอด! \"I'd like a sandwich and some orange juice, please.\" คือประโยคสั่งอาหารที่สุภาพ"
+      3: 'สุดยอด! "I want a sandwich and some orange juice, please." บอกความต้องการ แล้วลงท้ายด้วย please ให้สุภาพ'
     }[step]);
   }
 }
@@ -2356,158 +2523,211 @@ function checkCafeStep3() {
 }
 
 /* ============================================================================
-   7F. LESSON 3 — MATH: INTERACTIVE CLOCK LAB
+   7F. LESSON 3 — MATH: KITCHEN SCALE & MEASURING JUG (ค 2.1 ป.3/7–13)
 ============================================================================ */
-const pad2 = n => String(n).padStart(2, '0');
-function fmtTime(t) {                       // 24h "HH:MM" from minutes since midnight
-  const m = ((t % 1440) + 1440) % 1440;
-  return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+const fmtNum = n => n.toLocaleString('en-US');
+// "1 กิโลกรัม 300 กรัม" style label for grams
+function fmtKgG(g) {
+  const kg = Math.floor(g / 1000), rest = g % 1000;
+  if (!kg) return `${fmtNum(rest)} กรัม`;
+  return rest ? `${kg} กิโลกรัม ${fmtNum(rest)} กรัม` : `${kg} กิโลกรัม`;
 }
-function fmt12(t) {                         // "4:30" style
-  const m = ((t % 1440) + 1440) % 1440;
-  return `${(Math.floor(m / 60) % 12) || 12}:${pad2(m % 60)}`;
-}
+let scalePrev = null;   // last needle angle, so the needle glides between renders
 
-const CLOCK_START = { 1: 420, 2: 580, 3: 800 };   // 07:00, 09:40, 13:20
-const CLOCK_TARGET = { 1: 465, 2: 615, 3: 845 }; // 07:45, 10:15, 14:05
-let clockPrev = null;                             // last hand angles, so hands glide between renders
-
-// t = minutes since midnight. Hour hand turns 0.5deg per minute, minute hand 6deg per minute
-// (angles are NOT wrapped, so the hands always glide forward/back instead of snapping).
-function clockSVG(t, { size = 260, label = 'นาฬิกา', animate = true } = {}) {
-  const hA = t * 0.5, mA = t * 6;
-  const from = animate && clockPrev ? clockPrev : { h: hA, m: mA };
-  if (animate) clockPrev = { h: hA, m: mA };
+// Dial 0–2,000 g: big ticks every 500 g, small ticks every ขีด (100 g)
+function scaleSVG(g, { size = 250, label = 'เครื่องชั่ง' } = {}) {
+  const ang = v => -120 + (240 * v) / 2000;
+  const to = ang(g), from = scalePrev === null ? to : scalePrev;
+  scalePrev = to;
   let ticks = '', nums = '';
-  for (let i = 0; i < 60; i++) {
-    const a = (i * 6 * Math.PI) / 180, major = i % 5 === 0;
-    const r1 = 108, r2 = major ? 96 : 102;
-    ticks += `<line x1="${(120 + r1 * Math.sin(a)).toFixed(1)}" y1="${(120 - r1 * Math.cos(a)).toFixed(1)}" x2="${(120 + r2 * Math.sin(a)).toFixed(1)}" y2="${(120 - r2 * Math.cos(a)).toFixed(1)}" stroke="#1D3557" stroke-width="${major ? 3 : 1.2}" stroke-linecap="round"/>`;
+  for (let v = 0; v <= 2000; v += 100) {
+    const a = (ang(v) * Math.PI) / 180, major = v % 500 === 0;
+    const r1 = 96, r2 = major ? 80 : 88;
+    ticks += `<line x1="${(120 + r1 * Math.sin(a)).toFixed(1)}" y1="${(130 - r1 * Math.cos(a)).toFixed(1)}" x2="${(120 + r2 * Math.sin(a)).toFixed(1)}" y2="${(130 - r2 * Math.cos(a)).toFixed(1)}" stroke="#7C2D12" stroke-width="${major ? 3.5 : 1.6}" stroke-linecap="round"/>`;
+    if (major) {
+      const t = { 0: '0', 500: '500 ก.', 1000: '1 กก.', 1500: '1,500 ก.', 2000: '2 กก.' }[v];
+      nums += `<text x="${(120 + 64 * Math.sin(a)).toFixed(1)}" y="${(130 - 64 * Math.cos(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${v === 1000 || v === 2000 ? 13 : 11}" font-weight="700" fill="#7C2D12">${t}</text>`;
+    }
   }
-  for (let n = 1; n <= 12; n++) {
-    const a = (n * 30 * Math.PI) / 180;
-    nums += `<text x="${(120 + 80 * Math.sin(a)).toFixed(1)}" y="${(120 - 80 * Math.cos(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="20" font-weight="700" fill="#1D3557">${n}</text>`;
-  }
-  const hand = (cls, len, w, color, fromA, toA) =>
-    `<g class="${cls}" ${animate ? `data-final="${toA}"` : ''} style="transform-origin:120px 120px;transition:transform .5s ease-out;transform:rotate(${animate ? fromA : toA}deg)"><line x1="120" y1="132" x2="120" y2="${120 - len}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/></g>`;
-  return `<svg viewBox="0 0 240 240" width="${size}" height="${size}" role="img" aria-label="${label} ${fmtTime(t)} นาฬิกา" class="shrink-0">
-    <circle cx="120" cy="120" r="114" fill="#fff" stroke="#1D3557" stroke-width="6"/>${ticks}${nums}
-    ${hand('hand-h', 56, 8, '#1D3557', from.h, hA)}${hand('hand-m', 84, 5, '#FF6B6B', from.m, mA)}
-    <circle cx="120" cy="120" r="8" fill="#FFB703" stroke="#1D3557" stroke-width="3"/></svg>`;
+  return `<svg viewBox="0 0 240 242" width="${size}" height="${Math.round(size * 242 / 240)}" role="img" aria-label="${label} เข็มชี้ ${fmtKgG(g)}" class="shrink-0">
+    <rect x="70" y="2" width="100" height="16" rx="6" fill="#D6D3D1" stroke="#57534E" stroke-width="2"/>
+    <rect x="114" y="16" width="12" height="14" fill="#57534E"/>
+    <circle cx="120" cy="130" r="104" fill="#FFF7ED" stroke="#9A3412" stroke-width="6"/>${ticks}${nums}
+    <g class="scale-needle" data-final="${to}" style="transform-origin:120px 130px;transition:transform .5s ease-out;transform:rotate(${from}deg)"><line x1="120" y1="142" x2="120" y2="44" stroke="#DC2626" stroke-width="4" stroke-linecap="round"/></g>
+    <circle cx="120" cy="130" r="8" fill="#FBBF24" stroke="#7C2D12" stroke-width="3"/>
+    <text x="120" y="200" text-anchor="middle" font-size="11" fill="#9A3412">1 ขีด = 100 กรัม</text></svg>`;
 }
-function animateClocks() {
-  document.querySelectorAll('[data-final]').forEach(el => requestAnimationFrame(() => requestAnimationFrame(() => {
+
+// Jug 0–2,000 mL with a mark every 250 mL
+function jugSVG(ml, { size = 210 } = {}) {
+  const top = 30, bottom = 210, h = bottom - top, y = v => bottom - (h * v) / 2000;
+  let marks = '';
+  for (let v = 250; v <= 2000; v += 250) {
+    const major = v % 500 === 0;
+    const t = { 500: '500 มล.', 1000: '1 ลิตร', 1500: '1 ล. 500 มล.', 2000: '2 ลิตร' }[v] || '';
+    marks += `<line x1="40" y1="${y(v)}" x2="${major ? 70 : 58}" y2="${y(v)}" stroke="#1E3A8A" stroke-width="${major ? 3 : 1.8}"/>`;
+    if (t) marks += `<text x="76" y="${y(v)}" dominant-baseline="central" font-size="11" font-weight="700" fill="#1E3A8A">${t}</text>`;
+  }
+  return `<svg viewBox="0 0 190 225" width="${size}" height="${Math.round(size * 225 / 190)}" role="img" aria-label="เหยือกตวง มีนม ${ml} มิลลิลิตร" class="shrink-0">
+    <rect x="40" y="${y(ml)}" width="110" height="${bottom - y(ml)}" fill="#F8FAFC" stroke="none"/>
+    <rect x="40" y="${y(ml)}" width="110" height="${(bottom - y(ml)) || 0}" fill="#BAE6FD"/>
+    <line x1="40" y1="${y(ml)}" x2="150" y2="${y(ml)}" stroke="#38BDF8" stroke-width="${ml ? 3 : 0}"/>
+    <path d="M40 ${top} L40 ${bottom} Q40 216 46 216 L144 216 Q150 216 150 ${bottom} L150 ${top}" fill="none" stroke="#334155" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M150 60 Q182 70 178 110 Q174 150 150 160" fill="none" stroke="#334155" stroke-width="6"/>${marks}</svg>`;
+}
+
+function animateNeedles() {
+  document.querySelectorAll('#interactive-stage [data-final]').forEach(el => requestAnimationFrame(() => requestAnimationFrame(() => {
     el.style.transform = `rotate(${el.dataset.final}deg)`;
   })));
+}
+
+const FLOUR_START = 1600, FLOUR_USE = 800;
+function math3Grams(step) {
+  const st = appState.stageState.math3[step];
+  return step === 1 ? st.kg * 1000 + st.hid * 100 : FLOUR_START - st.removed * 100;
 }
 
 function renderMath3Stage() {
   const step = curStep('math');
   const st = appState.stageState.math3[step];
-  const start = CLOCK_START[step];
   const titles = {
-    1: 'ด่าน 1: รถโรงเรียนมารับ 07:45 น.',
-    2: 'ด่าน 2: อ่านนิทานข้ามเลข 12 (09:40 + 35 นาที)',
-    3: 'ด่าน 3: กิจกรรมวิทย์ใช้เวลากี่นาที? (13:20 ถึง 14:05)'
+    1: 'ด่าน 1: ชั่งแป้ง 1 กิโลกรัม 3 ขีด',
+    2: 'ด่าน 2: ตวงนม 1 ลิตร 250 มิลลิลิตร',
+    3: 'ด่าน 3: ใช้แป้งไป 800 กรัม เหลือเท่าไร?'
   };
   const scenarios = {
-    1: '🚌 <strong>รถโรงเรียนจะมารับเวลา 07:45 น.</strong> นาฬิกาเริ่มที่ 07:00 น. ลองหมุนเข็มไปที่ 07:45 น. แล้วสังเกตว่า <strong>เข็มสั้น</strong> ชี้ตรงเลข 7 เป๊ะ หรือขยับเข้าใกล้เลข 8 แล้ว?',
-    2: '📖 <strong>เริ่มอ่านหนังสือนิทานตอน 09:40 น. อ่านนาน 35 นาที</strong> จะจบเวลาใด? กด +5 / +15 นาที ดูเข็มยาวเดินข้ามเลข 12 ไปเรื่อยๆ จนครบ 35 นาที แล้วกดตรวจ',
-    3: '🔬 <strong>ทำกิจกรรมวิทยาศาสตร์เริ่ม 13:20 น. เสร็จ 14:05 น.</strong> ใช้เวลาทั้งหมดกี่นาที? หมุนเข็มจาก 13:20 ไปถึง 14:05 แล้วตอบ'
+    1: '⚖️ <strong>แม่จะทำขนมปัง ใช้แป้ง 1 กิโลกรัม 3 ขีด</strong> มีถุงแป้งหนัก 1 กิโลกรัม และถุงเล็กหนัก 1 ขีด วางถุงบนเครื่องชั่งให้เข็มชี้น้ำหนักที่แม่ต้องการ แล้วกดตรวจ (อ่านจากเข็มนะ!)',
+    2: '🥛 <strong>สูตรขนมต้องใช้นม 1 ลิตร 250 มิลลิลิตร</strong> มีถ้วยตวงที่จุ <strong>250 มิลลิลิตร</strong> เทนมลงเหยือกให้ได้ตามสูตร แล้วกดตรวจ',
+    3: '🧁 <strong>มีแป้ง 1 กิโลกรัม 600 กรัม ทำขนมต้องใช้ 800 กรัม</strong> ตักแป้งออกทีละ 1 ขีด (100 กรัม) ให้ครบ 800 กรัม แล้วอ่านเครื่องชั่งว่าเหลือแป้งเท่าไร'
   };
-  setStageHeader('คณิตศาสตร์ ป.3 • เวลา', 'bg-blue-100 text-blue-700', titles[step], scenarios[step]);
+  setStageHeader('คณิตศาสตร์ ป.3 • การชั่งและการตวง', 'bg-blue-100 text-blue-700', titles[step], scenarios[step]);
 
-  const elapsed = st.t - start;
-  const btn = (d, text, cls = 'bg-blue-100 hover:bg-blue-200 text-blue-800') => `<button onclick="adjustClock(${d})" class="touch-btn px-4 py-2 rounded-2xl font-bold ${cls}">${text}</button>`;
-  const hasToggle = step !== 2;
-  let html = `
-    <div class="flex flex-wrap items-center justify-center gap-6">
-      <div class="bg-white border-2 border-blue-200 rounded-3xl p-3 flex flex-col items-center gap-2">
-        ${clockSVG(st.t, { label: 'นาฬิกาเข็ม' })}
-        ${st.showDigital ? `<div id="clock-digital" class="text-3xl font-bold text-blue-900 tracking-widest bg-blue-50 border-2 border-blue-200 rounded-2xl px-4 py-1">${fmtTime(st.t)} น.</div>` : '<div class="text-sm text-slate-400 py-2">ซ่อนเวลาดิจิทัลไว้ ลองอ่านจากเข็มดูนะ</div>'}
-      </div>
-      <div class="flex flex-col gap-3 min-w-[220px]">
-        <div class="grid grid-cols-2 gap-2">${btn(5, '+5 นาที')}${btn(15, '+15 นาที')}${btn(30, '+30 นาที')}${btn(-5, '−5 นาที', 'bg-slate-100 hover:bg-slate-200 text-slate-700')}</div>
-        <button onclick="resetClock()" class="touch-btn px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">↺ รีเซ็ตกลับไป ${fmtTime(start)}</button>
-        ${hasToggle ? `<button onclick="toggleDigital()" aria-pressed="${st.showDigital}" class="touch-btn px-4 py-2 rounded-2xl border-2 border-blue-200 bg-white hover:bg-blue-50 text-blue-800 font-semibold text-sm">${st.showDigital ? '🙈 ซ่อน' : '👀 แสดง'}เวลาดิจิทัล</button>` : ''}
-        ${step >= 2 ? `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-2 text-center"><span class="text-sm text-amber-800">เริ่มต้น <strong>${fmtTime(start)}</strong> • เข็มยาวเดินไปแล้ว</span><div class="text-2xl font-bold text-amber-900"><span id="clock-elapsed">${elapsed}</span> นาที</div></div>` : ''}
-      </div>
+  const btn = (fn, text, dis = false, cls = 'bg-blue-100 hover:bg-blue-200 text-blue-800') =>
+    `<button onclick="${fn}" ${dis ? 'disabled' : ''} class="touch-btn px-4 py-2 rounded-2xl font-bold disabled:opacity-40 ${cls}">${text}</button>`;
+  const grey = 'bg-slate-100 hover:bg-slate-200 text-slate-700';
+  const question = (q, opts, fn) => `
+    <div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
+      <p class="font-bold text-indigo-900">🧠 ${q}</p>
+      <div class="flex flex-col sm:flex-row gap-2">${opts.map(([id, text]) => `<button onclick="${fn}('${id}')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-bold text-slate-800">${text}</button>`).join('')}</div>
     </div>`;
+  let html = '';
 
   if (step === 1) {
-    html += st.reached && !st.solved ? `
-      <div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
-        <p class="font-bold text-indigo-900">🧠 ตอน 07:45 น. เข็มสั้นชี้ตรงไหน?</p>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <button onclick="answerClockHand('exact7')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ก) ตรงเลข 7 เป๊ะ</button>
-          <button onclick="answerClockHand('between')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ข) อยู่ระหว่างเลข 7 กับ 8 ใกล้เลข 8</button>
-          <button onclick="answerClockHand('exact8')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ค) ตรงเลข 8 เป๊ะ</button>
+    const g = math3Grams(1);
+    html = `
+      <div class="flex flex-wrap items-center justify-center gap-6">
+        <div class="bg-white border-2 border-orange-200 rounded-3xl p-3 flex flex-col items-center gap-1">
+          <div class="min-h-[40px] flex flex-wrap gap-1 justify-center items-end" aria-label="ถุงแป้งบนเครื่องชั่ง">
+            ${Array(st.kg).fill('<span class="px-2 py-1 rounded-lg bg-orange-200 border-2 border-orange-400 text-xs font-bold text-orange-900">🛍️ 1 กก.</span>').join('')}
+            ${Array(st.hid).fill('<span class="px-1.5 py-0.5 rounded-md bg-yellow-100 border-2 border-yellow-400 text-[11px] font-bold text-yellow-900">1 ขีด</span>').join('')}
+            ${g === 0 ? '<span class="text-sm text-slate-400">ยังไม่มีถุงบนเครื่องชั่ง</span>' : ''}
+          </div>
+          ${scaleSVG(g)}
         </div>
-      </div>` : `<div class="flex justify-end"><button onclick="checkClock()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจเวลา ✓</button></div>`;
+        <div class="flex flex-col gap-2 min-w-[220px]">
+          <div class="grid grid-cols-2 gap-2">
+            ${btn('addFlourBag(\'kg\', 1)', '+ ถุง 1 กก.', g + 1000 > 2000)}${btn('addFlourBag(\'hid\', 1)', '+ ถุง 1 ขีด', g + 100 > 2000, 'bg-yellow-100 hover:bg-yellow-200 text-yellow-900')}
+            ${btn('addFlourBag(\'kg\', -1)', '− ถุง 1 กก.', st.kg <= 0, grey)}${btn('addFlourBag(\'hid\', -1)', '− ถุง 1 ขีด', st.hid <= 0, grey)}
+          </div>
+          <p class="text-xs text-slate-500 text-center">1 กิโลกรัม = 10 ขีด = 1,000 กรัม</p>
+        </div>
+      </div>`;
+    html += st.weighed && !st.solved
+      ? question('แป้ง 1 กิโลกรัม 3 ขีด หนักกี่กรัม?', [['1300', '1,300 กรัม'], ['1003', '1,003 กรัม'], ['130', '130 กรัม']], 'answerGrams')
+      : `<div class="flex justify-end">${btn('checkFlour()', 'ตรวจน้ำหนัก ✓', false, 'bg-blue-600 hover:bg-blue-700 text-white text-lg px-6 py-3')}</div>`;
   } else if (step === 2) {
-    html += `<div class="flex justify-end"><button onclick="checkClock()" class="touch-btn px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-sm">ตรวจเวลาที่จบ ✓</button></div>`;
-  } else if (st.t === CLOCK_TARGET[3]) {
-    html += `<div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
-      <p class="font-bold text-indigo-900">🧠 เข็มเดินจาก 13:20 ถึง 14:05 ใช้เวลาทั้งหมดกี่นาที?</p>
-      <div class="flex flex-col sm:flex-row gap-2">${[35, 45, 85].map(n => `<button onclick="answerElapsed(${n})" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl font-bold">${n} นาที</button>`).join('')}</div></div>`;
+    const cups = st.ml / 250;
+    html = `
+      <div class="flex flex-wrap items-center justify-center gap-6">
+        <div class="bg-white border-2 border-sky-200 rounded-3xl p-3 flex flex-col items-center gap-1">${jugSVG(st.ml)}</div>
+        <div class="flex flex-col gap-3 min-w-[220px]">
+          <div class="text-center text-5xl" aria-hidden="true">🥛</div>
+          ${btn('pourCup(1)', 'เท 1 ถ้วยตวง (250 มล.)', st.ml >= 2000)}
+          ${btn('pourCup(-1)', 'เทออก 1 ถ้วย', st.ml <= 0, grey)}
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-2 text-center text-amber-900">เทไปแล้ว <strong id="cups-count" class="text-2xl">${cups}</strong> ถ้วยตวง</div>
+          <p class="text-xs text-slate-500 text-center">1 ลิตร = 1,000 มิลลิลิตร</p>
+        </div>
+      </div>`;
+    html += st.filled && !st.solved
+      ? question('ถ้าใช้ช้อนโต๊ะ (15 มล.) ตักนมแทนถ้วยตวง จะต้องตักกี่ครั้ง เทียบกับ 5 ถ้วย?', [['more', 'มากกว่า 5 ครั้ง เพราะช้อนโต๊ะเล็กกว่าถ้วยตวง'], ['fewer', 'น้อยกว่า 5 ครั้ง'], ['same', 'เท่ากัน 5 ครั้ง']], 'answerSpoon')
+      : `<div class="flex justify-end">${btn('checkMilk()', 'ตรวจปริมาณนม ✓', false, 'bg-blue-600 hover:bg-blue-700 text-white text-lg px-6 py-3')}</div>`;
   } else {
-    html += '<p class="text-center text-sm text-slate-500">หมุนเข็มให้ถึง 14:05 ก่อน แล้วจะมีคำถามให้ตอบ ⏰</p>';
+    const g = math3Grams(3);
+    html = `
+      <div class="flex flex-wrap items-center justify-center gap-6">
+        <div class="bg-white border-2 border-orange-200 rounded-3xl p-3 flex flex-col items-center gap-1">
+          <div class="text-4xl" aria-hidden="true">🥣</div>${scaleSVG(g, { label: 'เครื่องชั่งแป้ง' })}
+        </div>
+        <div class="flex flex-col gap-3 min-w-[220px]">
+          ${btn('scoopFlour(1)', '🥄 ตักออก 1 ขีด (100 ก.)', st.removed >= 16)}
+          ${btn('scoopFlour(-1)', 'เทคืน 1 ขีด', st.removed <= 0, grey)}
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-2 text-center text-amber-900">ตักออกแล้ว <strong id="scoop-count" class="text-2xl">${fmtNum(st.removed * 100)}</strong> กรัม</div>
+        </div>
+      </div>`;
+    html += st.removed === FLOUR_USE / 100
+      ? question('ตักออก 800 กรัมแล้ว เหลือแป้งเท่าไร?', [['800', '800 กรัม'], ['1200', '1 กิโลกรัม 200 กรัม'], ['200', '200 กรัม']], 'answerLeftover')
+      : '<p class="text-center text-sm text-slate-500">ตักแป้งออกให้ครบ 800 กรัมก่อน แล้วจะมีคำถามให้ตอบ 🥄</p>';
   }
   document.getElementById('interactive-stage').innerHTML = html;
-  animateClocks();
+  animateNeedles();
 
   if (st.solved) {
     completeCurrentStep({
-      1: 'เก่งมาก! เมื่อเข็มยาวเดินไปได้ 45 นาที เข็มสั้นก็ขยับจากเลข 7 ไปใกล้เลข 8 แล้ว เข็มสั้นค่อยๆ เดินไปพร้อมเข็มยาว',
-      2: 'ยอดเยี่ยม! 1 ชั่วโมงมี 60 นาที (ไม่ใช่ 100) 09:40 + 20 นาที = 10:00 แล้วอีก 15 นาที = 10:15 น.',
-      3: 'สุดยอด! 13:20 ถึง 14:00 = 40 นาที แล้วอีก 5 นาทีถึง 14:05 รวมเป็น 45 นาที (ไม่ใช่ 85 เพราะ 1 ชั่วโมงมี 60 นาที)'
+      1: 'เก่งมาก! 1 กิโลกรัม 3 ขีด = 1,000 + 300 = 1,300 กรัม เพราะ 1 กิโลกรัม = 1,000 กรัม และ 1 ขีด = 100 กรัม',
+      2: 'ยอดเยี่ยม! 1 ลิตร = 1,000 มล. = 4 ถ้วยตวง จึงต้องเท 5 ถ้วยสำหรับ 1 ลิตร 250 มล. และยิ่งใช้ภาชนะเล็ก ยิ่งต้องตักหลายครั้ง',
+      3: 'สุดยอด! เปลี่ยนเป็นกรัมก่อน: 1 กิโลกรัม 600 กรัม = 1,600 กรัม แล้ว 1,600 − 800 = 800 กรัม (ไม่ใช่ 1 กิโลกรัม 200 กรัม)'
     }[step]);
   }
 }
 
-function adjustClock(d) {
+function addFlourBag(kind, d) {
   playTone('click');
-  const step = curStep('math');
-  const st = appState.stageState.math3[step];
-  const start = CLOCK_START[step];
-  st.t = Math.max(start, Math.min(start + 240, st.t + d));
-  st.reached = false; st.solved = false;
-  saveState(); renderMath3Stage();
-}
-function resetClock() {
-  playTone('click');
-  const step = curStep('math');
-  const st = appState.stageState.math3[step];
-  st.t = CLOCK_START[step]; st.reached = false; st.solved = false; st.answer = null;
-  saveState(); renderMath3Stage();
-}
-function toggleDigital() {
-  playTone('click');
-  const st = appState.stageState.math3[curStep('math')];
-  st.showDigital = !st.showDigital;
-  saveState(); renderMath3Stage();
-}
-function checkClock() {
-  const step = curStep('math');
-  const st = appState.stageState.math3[step];
-  if (st.t !== CLOCK_TARGET[step]) {
-    return wrongMove('math', step, step === 1 ? 'clock_hour_hand_confusion' : 'time_base100_confusion',
-      `ตั้งนาฬิกาเป็น ${fmtTime(st.t)} แต่ต้องเป็น ${fmtTime(CLOCK_TARGET[step])}`);
-  }
-  if (step === 1) st.reached = true; else st.solved = true;
-  saveState(); renderMath3Stage();
-}
-function answerClockHand(choice) {
   const st = appState.stageState.math3[1];
-  if (choice === 'between') { st.solved = true; saveState(); renderMath3Stage(); return; }
-  wrongMove('math', 1, 'clock_hour_hand_confusion', `ตอบว่าเข็มสั้นอยู่ที่ ${choice} ตอน 07:45`);
+  const g = math3Grams(1) + d * (kind === 'kg' ? 1000 : 100);
+  if (g < 0 || g > 2000 || st[kind] + d < 0) return;
+  st[kind] += d; st.weighed = false; st.solved = false;
+  saveState(); renderMath3Stage();
 }
-function answerElapsed(n) {
+function checkFlour() {
+  const st = appState.stageState.math3[1];
+  const g = math3Grams(1);
+  if (g !== 1300) return wrongMove('math', 1, 'weight_unit_confusion', `วางแป้ง ${st.kg} กก. ${st.hid} ขีด (${fmtKgG(g)}) แต่ต้องการ 1 กิโลกรัม 3 ขีด`);
+  st.weighed = true;
+  saveState(); renderMath3Stage();
+}
+function answerGrams(v) {
+  const st = appState.stageState.math3[1];
+  if (v === '1300') { st.solved = true; saveState(); renderMath3Stage(); return; }
+  wrongMove('math', 1, 'kg_g_conversion', `ตอบว่า 1 กิโลกรัม 3 ขีด = ${v} กรัม`);
+}
+function pourCup(d) {
+  playTone('click');
+  const st = appState.stageState.math3[2];
+  st.ml = Math.max(0, Math.min(2000, st.ml + d * 250)); st.filled = false; st.solved = false;
+  saveState(); renderMath3Stage();
+}
+function checkMilk() {
+  const st = appState.stageState.math3[2];
+  if (st.ml !== 1250) return wrongMove('math', 2, 'litre_ml_confusion', `เทนม ${st.ml} มล. (${st.ml / 250} ถ้วย) แต่ต้องการ 1 ลิตร 250 มล.`);
+  st.filled = true;
+  saveState(); renderMath3Stage();
+}
+function answerSpoon(v) {
+  const st = appState.stageState.math3[2];
+  if (v === 'more') { st.solved = true; saveState(); renderMath3Stage(); return; }
+  wrongMove('math', 2, 'smaller_unit_fewer_count', `ตอบว่าใช้ช้อนโต๊ะแล้วตัก${v === 'fewer' ? 'น้อยกว่า' : 'เท่ากับ'} 5 ครั้ง`);
+}
+function scoopFlour(d) {
+  playTone('click');
   const st = appState.stageState.math3[3];
-  st.answer = n;
-  if (n === 45) { st.solved = true; saveState(); renderMath3Stage(); return; }
-  saveState();
-  wrongMove('math', 3, 'time_subtraction_base100', `ตอบ ${n} นาที (13:20 ถึง 14:05 คือ 45 นาที)`);
+  st.removed = Math.max(0, Math.min(16, st.removed + d)); st.solved = false;
+  saveState(); renderMath3Stage();
+}
+function answerLeftover(v) {
+  const st = appState.stageState.math3[3];
+  if (v === '800') { st.solved = true; saveState(); renderMath3Stage(); return; }
+  wrongMove('math', 3, 'mixed_unit_subtraction', `ตอบว่าเหลือ ${v === '1200' ? '1 กิโลกรัม 200 กรัม' : '200 กรัม'} (1,600 − 800 = 800 กรัม)`);
 }
 
 /* ============================================================================
@@ -2674,29 +2894,30 @@ function checkSources() {
 }
 
 /* ============================================================================
-   7H. LESSON 3 — ENGLISH: DAILY ROUTINES & TIME
+   7H. LESSON 3 — ENGLISH: CLASSROOM LANGUAGE (ต 1.1 ป.3/1, ต 1.2 ป.3/2–3, ต 4.1 ป.3/1)
 ============================================================================ */
-const EN3_EVENTS = [
-  { id: 'wake', icon: '🛏️', th: 'ตื่นนอน', say: "I wake up at six o'clock.", answer: 360, options: [360, 390, 420] },
-  { id: 'school', icon: '🏫', th: 'ไปโรงเรียน', say: 'I go to school at seven thirty.', answer: 450, options: [420, 450, 510] },
-  { id: 'bed', icon: '🌙', th: 'เข้านอน', say: "I go to bed at nine o'clock.", answer: 540, options: [510, 540, 570] }
+const EN3_COMMANDS = [
+  { id: 'open', say: 'Open your book.', answer: 'book_open',
+    options: [{ id: 'book_open', icon: '📖', th: 'เปิดหนังสือ' }, { id: 'book_closed', icon: '📕', th: 'ปิดหนังสือ' }, { id: 'bag', icon: '🎒', th: 'กระเป๋า' }] },
+  { id: 'sit', say: 'Sit down, please.', answer: 'sit',
+    options: [{ id: 'stand', icon: '🧍', th: 'ยืน' }, { id: 'sit', icon: '🪑', th: 'นั่ง' }, { id: 'run', icon: '🏃', th: 'วิ่ง' }] },
+  { id: 'eat', say: "Don't eat in class.", answer: 'no_eat',
+    options: [{ id: 'eat', icon: '🍔😋', th: 'กินขนม' }, { id: 'no_draw', icon: '🚫✏️', th: 'ห้ามเขียน' }, { id: 'no_eat', icon: '🚫🍔', th: 'ห้ามกิน' }] }
 ];
-const EN3_QUESTION = 'What time do you do your homework?';
 const EN3_Q2 = [
-  { id: 'in', text: 'I do my homework in four thirty.' },
-  { id: 'ok', text: 'I do my homework at four thirty.' },
-  { id: 'bed', text: 'I go to bed at four thirty.' }
+  { id: 'rude', text: 'Go out!' },
+  { id: 'ok', text: 'May I go out, please?' },
+  { id: 'in', text: 'May I come in, please?' }
 ];
-// Shuffled; has a decoy "in" / "dinner" / "eight" and a duplicate "at" (tracked by index, not by text)
-const EN3_BANK = ['dinner', 'at', 'seven', 'in', "o'clock.", 'I eat', 'eight', 'breakfast', 'at'];
-const EN3_TARGET = "I eat breakfast at seven o'clock.";
+// Shuffled; decoys "May I" and "go out" — tracked by index
+const EN3_BANK = ['help', 'May I', 'please?', 'you', 'go out', 'me,', 'Can'];
+const EN3_TARGET = 'Can you help me, please?';
 
 function getRoutineSentence() {
   return appState.stageState.english3[3].chosenIdx.map(i => EN3_BANK[i]).join(' ');
 }
-function speakRoutine(id) {
-  const e = EN3_EVENTS.find(x => x.id === id);
-  speakEnglish(id === 'q' ? EN3_QUESTION : e.say);
+function speakCommand(id) {
+  speakEnglish(EN3_COMMANDS.find(c => c.id === id).say);
 }
 function speakQ2(id) {
   speakEnglish(EN3_Q2.find(o => o.id === id).text);
@@ -2706,40 +2927,37 @@ function renderEnglish3Stage() {
   const step = curStep('english');
   const st = appState.stageState.english3[step];
   const titles = {
-    1: 'ด่าน 1: ฟังกิจวัตร แล้วเลือกเวลา',
-    2: 'ด่าน 2: What time do you ...? ตอบให้ถูก',
-    3: 'ด่าน 3: ต่อประโยคกิจวัตรของฉัน'
+    1: 'ด่าน 1: ฟังคำสั่งคุณครูแล้วเลือกภาพ (Listen and do)',
+    2: 'ด่าน 2: ขออนุญาตคุณครูอย่างสุภาพ',
+    3: 'ด่าน 3: ขอให้เพื่อนช่วย (Can you ...?)'
   };
   const hints = {
-    1: 'กดปุ่ม 🔊 ฟังประโยคของแต่ละกิจวัตร แล้วเลือกนาฬิกาที่ตรงกับเวลาที่ได้ยิน',
-    2: 'ดูภาพ แล้วกดฟังคำถาม จากนั้นเลือกประโยคตอบที่ถูกทั้งความหมายและคำเชื่อมเวลา',
-    3: 'เด็กคนนี้กินอาหารเช้าตอน 7 โมงตรง ต่อประโยคบอกกิจวัตรของเขา แล้วกดฟังก่อนตรวจ'
+    1: 'กดปุ่ม 🔊 ฟังคำสั่งของคุณครูทีละข้อ แล้วเลือกภาพที่ตรงกับคำสั่ง',
+    2: 'หนู<strong>อยู่ในห้องเรียน</strong> และอยากออกไปเข้าห้องน้ำ 🚻 จะพูดกับคุณครูว่าอะไรดี? กดฟังแต่ละประโยคก่อนเลือกได้นะ',
+    3: 'ดินสอในกล่องหล่นกระจายเต็มพื้น ✏️✏️✏️ หนูอยากให้เพื่อนช่วยเก็บ ต่อประโยคขอความช่วยเหลือแบบสุภาพ แล้วกดฟังก่อนตรวจ'
   };
-  setStageHeader('ภาษาอังกฤษ ป.3 • Daily Routines', 'bg-amber-100 text-amber-800', titles[step], `<div class="flex items-center gap-3"><span class="text-3xl" aria-hidden="true">🕒</span><p class="text-base">${hints[step]}</p></div>`);
+  setStageHeader('ภาษาอังกฤษ ป.3 • Classroom Language', 'bg-amber-100 text-amber-800', titles[step], `<div class="flex items-center gap-3"><span class="text-3xl" aria-hidden="true">🏫</span><p class="text-base">${hints[step]}</p></div>`);
 
   let html = '';
   if (step === 1) {
-    html = `<div class="space-y-3">${EN3_EVENTS.map(e => {
-      const ans = st.answers[e.id];
+    html = `<div class="space-y-3">${EN3_COMMANDS.map((c, n) => {
+      const ans = st.answers[c.id];
       return `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div class="flex items-center gap-3 sm:w-52"><span class="text-4xl" role="img" aria-label="${e.th}">${e.icon}</span>
-          <button onclick="speakRoutine('${e.id}')" aria-label="ฟังประโยค ${e.th}" class="touch-btn px-3 py-2 rounded-xl bg-white border-2 border-amber-300 font-bold text-sm">🔊 ฟังประโยค</button></div>
-        <div class="flex flex-wrap gap-2">${e.options.map(t => `<button onclick="chooseRoutineTime('${e.id}', ${t})" aria-pressed="${ans === t}" aria-label="เวลา ${fmt12(t)}" class="touch-btn flex flex-col items-center rounded-2xl border-2 p-1.5 ${ans === t ? 'border-amber-500 bg-amber-200' : 'border-slate-200 bg-white hover:bg-amber-100'}">${clockSVG(t, { size: 74, label: 'นาฬิกา', animate: false })}<span class="font-bold text-sm text-slate-800">${pad2(Math.floor(t / 60))}:${pad2(t % 60)}</span></button>`).join('')}</div></div>`;
+        <div class="flex items-center gap-3 sm:w-52"><span class="text-2xl font-bold text-amber-800">${n + 1}.</span>
+          <button onclick="speakCommand('${c.id}')" aria-label="ฟังคำสั่งข้อ ${n + 1}" class="touch-btn px-3 py-2 rounded-xl bg-white border-2 border-amber-300 font-bold text-sm">🔊 ฟังคำสั่ง</button></div>
+        <div class="flex flex-wrap gap-2">${c.options.map(o => `<button onclick="chooseCommandPic('${c.id}', '${o.id}')" aria-pressed="${ans === o.id}" aria-label="${o.th}" class="touch-btn w-24 h-20 flex items-center justify-center text-4xl rounded-2xl border-2 ${ans === o.id ? 'border-amber-500 bg-amber-200' : 'border-slate-200 bg-white hover:bg-amber-100'}">${o.icon}</button>`).join('')}</div></div>`;
     }).join('')}</div>
-    <div class="flex justify-end pt-2"><button onclick="checkRoutine1()" class="touch-btn px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button></div>`;
+    <div class="flex justify-end pt-2"><button onclick="checkCommands()" class="touch-btn px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-lg shadow-sm">ตรวจคำตอบ ✓</button></div>`;
   } else if (step === 2) {
     html = `<div class="flex flex-wrap items-center justify-center gap-6 bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
-        <div class="text-6xl" role="img" aria-label="เด็กกำลังทำการบ้าน">✏️📚</div>
-        <div class="flex flex-col items-center gap-1">${clockSVG(990, { size: 150, label: 'นาฬิกา 4:30', animate: false })}<span class="font-bold text-amber-900">4:30</span></div>
-        <button onclick="speakRoutine('q')" class="touch-btn px-4 py-2 rounded-2xl bg-white border-2 border-amber-400 text-amber-900 font-bold">🔊 ฟังคำถาม</button>
+        <div class="text-6xl" role="img" aria-label="นักเรียนยกมือในห้องเรียน">🙋🏫</div><div class="text-5xl" aria-hidden="true">➜ 🚻</div>
       </div>
-      <p class="text-center text-lg font-bold text-slate-800">"${EN3_QUESTION}"</p>
       <div class="flex flex-col gap-2">${EN3_Q2.map(o => `<div class="flex items-center gap-2">
         <button onclick="speakQ2('${o.id}')" aria-label="ฟังประโยค ${o.text}" class="touch-btn px-3 py-2 rounded-xl bg-white border-2 border-amber-300 font-bold">🔊</button>
-        <button onclick="answerRoutine2('${o.id}')" class="touch-btn flex-1 px-4 py-3 rounded-2xl bg-white hover:bg-amber-100 border-2 border-slate-300 text-left font-bold text-slate-800">${o.text}</button></div>`).join('')}</div>`;
+        <button onclick="answerRequest('${o.id}')" class="touch-btn flex-1 px-4 py-3 rounded-2xl bg-white hover:bg-amber-100 border-2 ${st.choice === o.id ? 'border-amber-500' : 'border-slate-300'} text-left font-bold text-slate-800">${o.text}</button></div>`).join('')}</div>`;
   } else {
     html = `<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 space-y-3">
-      <div class="flex items-center gap-4"><span class="text-5xl" role="img" aria-label="กินอาหารเช้า">🍳🍞</span>${clockSVG(420, { size: 100, label: 'นาฬิกา 7:00', animate: false })}
+      <div class="flex items-center gap-4"><span class="text-5xl" role="img" aria-label="ดินสอหล่นเต็มพื้น">✏️✏️✏️🙇</span>
         <button onclick="clearRoutineBlocks()" class="ml-auto text-xs px-3 py-1 bg-white border border-amber-300 rounded-xl font-semibold text-amber-800 hover:bg-amber-100">ล้างประโยค</button></div>
       <div class="min-h-[58px] bg-white border-2 border-dashed border-amber-400 rounded-2xl p-2 flex flex-wrap gap-2 items-center" aria-label="ประโยคที่ต่อไว้">
         ${st.chosenIdx.length > 0
@@ -2756,34 +2974,34 @@ function renderEnglish3Stage() {
 
   if (st.solved) {
     completeCurrentStep({
-      1: 'เก่งมาก! ฟังเวลาให้ดี: six o\'clock = 06:00, seven thirty = 07:30 (thirty = ครึ่งชั่วโมง) และ nine o\'clock = 09:00',
-      2: 'ยอดเยี่ยม! บอกเวลาที่ทำกิจกรรมใช้ at + เวลา (at four thirty) และกิจวัตรต้องตรงกับภาพ (do my homework)',
-      3: 'สุดยอด! "I eat breakfast at seven o\'clock." ใช้ at นำหน้าเวลาเสมอ'
+      1: 'เก่งมาก! Open your book. = เปิดหนังสือ, Sit down, please. = นั่งลงค่ะ/ครับ, Don\'t eat in class. = ห้ามกินในห้องเรียน (Don\'t แปลว่า "อย่า")',
+      2: 'ยอดเยี่ยม! ขออนุญาตผู้ใหญ่ใช้ May I ... , please? ออกไปข้างนอกใช้ go out ส่วนเข้ามาข้างในใช้ come in',
+      3: 'สุดยอด! "Can you help me, please?" คือการขอให้ช่วยอย่างสุภาพ อย่าลืมตอบเพื่อนว่า Thank you! ด้วยนะ'
     }[step]);
   }
 }
 
-function chooseRoutineTime(id, t) {
+function chooseCommandPic(id, pic) {
   playTone('click');
-  appState.stageState.english3[1].answers[id] = t;
+  appState.stageState.english3[1].answers[id] = pic;
   saveState(); renderEnglish3Stage();
 }
-function checkRoutine1() {
+function checkCommands() {
   const st = appState.stageState.english3[1];
-  if (!EN3_EVENTS.every(e => st.answers[e.id] !== undefined)) {
-    playTone('nudge'); addTutorMessage('ai', 'เลือกเวลาให้ครบทุกกิจวัตรก่อนน้า แล้วค่อยกดตรวจ ✨'); return;
+  if (!EN3_COMMANDS.every(c => st.answers[c.id])) {
+    playTone('nudge'); addTutorMessage('ai', 'เลือกภาพให้ครบทุกข้อก่อนน้า แล้วค่อยกดตรวจ ✨'); return;
   }
-  const wrong = EN3_EVENTS.filter(e => st.answers[e.id] !== e.answer);
+  const wrong = EN3_COMMANDS.filter(c => st.answers[c.id] !== c.answer);
   if (!wrong.length) { st.solved = true; saveState(); renderEnglish3Stage(); return; }
-  wrongMove('english', 1, 'routine_time_mismatch', `เลือกเวลาไม่ตรงกับเสียง: ${wrong.map(e => `${e.id}=${fmtTime(st.answers[e.id])}`).join(', ')}`);
+  wrongMove('english', 1, 'command_meaning_mismatch', `เลือกภาพไม่ตรงกับคำสั่ง: ${wrong.map(c => `"${c.say}" -> ${st.answers[c.id]}`).join(', ')}`);
 }
-function answerRoutine2(id) {
+function answerRequest(id) {
   const st = appState.stageState.english3[2];
   st.choice = id;
   if (id === 'ok') { st.solved = true; saveState(); renderEnglish3Stage(); return; }
-  saveState();
-  if (id === 'in') wrongMove('english', 2, 'time_preposition_in_at', 'เลือก "in four thirty" (เวลาบอกจุดเวลาใช้ at)');
-  else wrongMove('english', 2, 'routine_meaning_confusion', 'เลือก "go to bed" ทั้งที่ภาพคือทำการบ้าน');
+  saveState(); renderEnglish3Stage();
+  if (id === 'rude') wrongMove('english', 2, 'polite_request_missing', 'เลือก "Go out!" ซึ่งเป็นคำสั่ง ไม่ใช่การขออนุญาต');
+  else wrongMove('english', 2, 'request_meaning_confusion', 'เลือก "May I come in?" ทั้งที่อยากออกไปข้างนอก');
 }
 function addRoutineBlock(bi) {
   playTone('click');
@@ -2804,14 +3022,21 @@ function checkRoutine3() {
   const st = appState.stageState.english3[3];
   const sentence = getRoutineSentence();
   if (sentence === EN3_TARGET) { st.solved = true; saveState(); speakEnglish(sentence); renderEnglish3Stage(); return; }
-  const usedIn = st.chosenIdx.some(i => EN3_BANK[i] === 'in');
-  wrongMove('english', 3, usedIn ? 'time_preposition_in_at' : 'routine_sentence_order', `ต่อประโยคได้ว่า "${sentence}"`);
+  const usedMay = st.chosenIdx.some(i => ['May I', 'go out'].includes(EN3_BANK[i]));
+  wrongMove('english', 3, usedMay ? 'request_meaning_confusion' : 'request_sentence_order', `ต่อประโยคได้ว่า "${sentence}"`);
 }
 
 function getLesson3HintTag(sub, step) {
-  if (sub === 'math') return ['clock_hour_hand_confusion', 'time_base100_confusion', 'time_subtraction_base100'][step - 1];
+  if (sub === 'math') {
+    const st = appState.stageState.math3[step];
+    if (step === 1) return st.weighed ? 'kg_g_conversion' : 'weight_unit_confusion';
+    if (step === 2) return st.filled ? 'smaller_unit_fewer_count' : 'litre_ml_confusion';
+    return 'mixed_unit_subtraction';
+  }
   if (sub === 'science') return ['sun_moves_around_earth', 'direction_east_west_swap', 'sun_importance_gap'][step - 1];
-  return ['routine_time_mismatch', 'time_preposition_in_at', 'routine_sentence_order'][step - 1];
+  if (step === 1) return 'command_meaning_mismatch';
+  if (step === 2) return 'polite_request_missing';
+  return 'request_sentence_order';
 }
 
 /* ============================================================================
