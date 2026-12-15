@@ -38,7 +38,7 @@ function findBrowser() {
 --------------------------------------------------------------------------- */
 function pageTest() {
   const R = [];
-  const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
+  const ok = (name, cond, extra) => R.push((cond ? 'PASS ' : 'FAIL ') + name + (!cond && extra !== undefined ? ' [got: ' + extra + ']' : ''));
   const $ = id => document.getElementById(id);
 
   // click any [onclick] element (buttons and SVG paths) in the whole document
@@ -450,6 +450,104 @@ function pageTest() {
     });
     switchSubject('math'); click("switchLesson('math', 2)");
 
+  });
+
+
+  /* ================= I2. THAI VOICE FOR P'MON (Web Speech API) ================= */
+  guard('tts', () => {
+    const synth = window.speechSynthesis;
+    const rec = { spoken: [], cancels: 0 };
+    synth.speak = u => { rec.spoken.push(u); };      // keep the headless run silent + observable
+    synth.cancel = () => { rec.cancels++; };
+    const last = () => rec.spoken[rec.spoken.length - 1];
+    const aiBtns = () => [...document.querySelectorAll('#tutor-chat-feed [data-speak-key]')];
+    const msgs = () => appState.tutorChat.messages;
+
+    // --- text cleaning
+    const cleaned = cleanForSpeech('สวัสดี 😊 **เก่ง**_มาก_ `ok` # หัวข้อ  \n  ✨ 1️⃣ ลอง 👩‍🏫');
+    ok('cleanForSpeech strips emoji, markdown and extra spaces', cleaned === 'สวัสดี เก่งมาก ok หัวข้อ 1 ลอง', cleaned);
+    ok('cleanForSpeech tolerates empty / null', cleanForSpeech('') === '' && cleanForSpeech(null) === '' && cleanForSpeech('😊✨') === '');
+
+    // --- auto-speak toggle: default off, persists in localStorage
+    ok('auto-speak default is off', appState.sessionState.autoSpeakTutor === false && $('auto-speak-btn').getAttribute('aria-pressed') === 'false');
+    click('toggleAutoSpeak');
+    ok('auto-speak toggles on (state + aria + button)', appState.sessionState.autoSpeakTutor === true && $('auto-speak-btn').getAttribute('aria-pressed') === 'true' && /เปิด/.test($('auto-speak-btn').textContent));
+    ok('auto-speak saved to localStorage', JSON.parse(localStorage.getItem(STORAGE_KEY)).sessionState.autoSpeakTutor === true);
+    appState = loadState(); renderAll();
+    ok('auto-speak survives reload', appState.sessionState.autoSpeakTutor === true && $('auto-speak-btn').getAttribute('aria-pressed') === 'true');
+    click('toggleAutoSpeak');
+    ok('auto-speak toggles back off and is saved', appState.sessionState.autoSpeakTutor === false && JSON.parse(localStorage.getItem(STORAGE_KEY)).sessionState.autoSpeakTutor === false);
+
+    // --- listen button on every finished tutor bubble
+    addTutorMessage('ai', '**สวัสดี** 😊 ลองดูใหม่นะ ✨');
+    const aiCount = msgs().filter(m => m.sender === 'ai' && !m.isPending).length;
+    ok('every tutor bubble has a listen button (aria-label)', aiBtns().length === aiCount && aiBtns().every(b => b.getAttribute('aria-label') === 'ฟังเสียงพี่ม่อน' && b.textContent.includes('🔊 ฟัง')));
+    ok('student bubbles have no listen button', document.querySelectorAll('#tutor-chat-feed .bg-indigo-600 [data-speak-key]').length === 0);
+    const spokenBefore = rec.spoken.length, cancelsBefore = rec.cancels;
+    aiBtns()[aiBtns().length - 1].click();
+    ok('clicking Listen speaks once, cancelling first', rec.spoken.length === spokenBefore + 1 && rec.cancels > cancelsBefore);
+    ok('utterance: th-TH, rate 0.95, cleaned text', last().lang === 'th-TH' && Math.abs(last().rate - 0.95) < 0.001 && last().text === 'สวัสดี ลองดูใหม่นะ');
+
+    // --- stop button / tap again to stop
+    last().onstart();
+    const btn = aiBtns()[aiBtns().length - 1];
+    ok('while speaking the button becomes Stop', btn.textContent.includes('⏹️ หยุด') && btn.getAttribute('aria-label') === 'หยุดเสียงพี่ม่อน');
+    const c2 = rec.cancels;
+    btn.click();
+    ok('tapping again stops the voice', rec.cancels > c2 && aiBtns()[aiBtns().length - 1].textContent.includes('🔊 ฟัง'));
+    last().onend();
+    ok('onend after stop is harmless', aiBtns().every(b => b.getAttribute('aria-label') === 'ฟังเสียงพี่ม่อน'));
+
+    // --- auto speak behaviour
+    click('toggleAutoSpeak');
+    let n = rec.spoken.length;
+    addTutorMessage('ai', 'ข้อความใหม่จากพี่ม่อน 🎉');
+    ok('auto-speak reads a new tutor message', rec.spoken.length === n + 1 && last().text === 'ข้อความใหม่จากพี่ม่อน');
+    n = rec.spoken.length;
+    addTutorMessage('ai', 'พี่ม่อนกำลังคิด... 🤔', 1, true);
+    ok('pending "thinking" message is NOT read aloud', rec.spoken.length === n);
+    ok('pending message has no Listen button yet', aiBtns().length === msgs().filter(m => m.sender === 'ai' && !m.isPending).length);
+    replaceLastPendingTutorMessage('คำตอบจริงจากพี่ม่อน');
+    ok('resolved message is read once it arrives', rec.spoken.length === n + 1 && last().text === 'คำตอบจริงจากพี่ม่อน');
+    n = rec.spoken.length;
+    addTutorMessage('student', 'ข้อความของนักเรียน');
+    ok('student messages are never read aloud', rec.spoken.length === n);
+
+    // --- muting the system stops speech immediately and silences auto-speak
+    const c3 = rec.cancels;
+    click('toggleSound');
+    ok('mute button cancels speech right away', appState.sessionState.soundEnabled === false && rec.cancels > c3);
+    n = rec.spoken.length;
+    addTutorMessage('ai', 'ตอนปิดเสียงระบบ');
+    ok('auto-speak stays silent while the system is muted', rec.spoken.length === n);
+    click('toggleSound');
+    ok('sound back on', appState.sessionState.soundEnabled === true);
+    click('toggleAutoSpeak');   // turn auto-speak off again
+
+    // --- safe when speechSynthesis does not exist at all
+    const own = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+    let overridden = false;
+    try { Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }); overridden = window.speechSynthesis === undefined; } catch (e) { /* not overridable here */ }
+    if (overridden) {
+      let threw = false, res;
+      try {
+        res = speakThai('สวัสดี');
+        aiBtns()[0].click();
+        appState.sessionState.autoSpeakTutor = true; addTutorMessage('ai', 'ไม่มีเสียงในเบราว์เซอร์นี้');
+        toggleSound(); toggleSound();
+      } catch (e) { threw = true; }
+      ok('no speechSynthesis: speakThai returns false and nothing throws', threw === false && res === false);
+      ok('no speechSynthesis: friendly fallback message shown', msgs().some(m => /อ่านออกเสียงภาษาไทยไม่ได้/.test(m.text)));
+      appState.sessionState.autoSpeakTutor = false;
+      if (own) Object.defineProperty(window, 'speechSynthesis', own); else delete window.speechSynthesis;
+    }
+    delete synth.speak; delete synth.cancel;   // restore the real methods
+    ok('real speechSynthesis restored', typeof window.speechSynthesis.speak === 'function');
+
+    // --- real (unpatched) call in this headless browser must not throw even without a Thai voice
+    let realThrew = false;
+    try { speakThai('ทดสอบเสียงไทย'); aiBtns()[0].click(); stopSpeaking(); } catch (e) { realThrew = true; }
+    ok('real speak/stop in headless browser does not throw', !realThrew);
   });
 
   /* ================= J. AI SETTINGS, ESCAPE, ARIA ================= */

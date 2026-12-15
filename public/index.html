@@ -177,9 +177,12 @@
             <p id="tutor-mode-label" class="text-xs text-indigo-600 font-medium">โหมด: ผู้ช่วยชวนคิด (ไม่เฉลยตรงๆ)</p>
           </div>
         </div>
-        <button onclick="requestManualHint()" class="touch-btn px-3 py-1.5 btn-hint font-bold text-sm rounded-xl shadow-sm flex items-center gap-1">
-          <span>💡</span><span>ขอคำใบ้</span>
-        </button>
+        <div class="flex flex-col items-end gap-1.5 shrink-0">
+          <button onclick="requestManualHint()" class="touch-btn px-3 py-1.5 btn-hint font-bold text-sm rounded-xl shadow-sm flex items-center gap-1">
+            <span>💡</span><span>ขอคำใบ้</span>
+          </button>
+          <button id="auto-speak-btn" onclick="toggleAutoSpeak()" aria-pressed="false" title="ให้พี่ม่อนอ่านข้อความออกเสียงอัตโนมัติ" class="px-2.5 py-1 rounded-xl text-xs font-bold border-2 border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50">🗣️ อ่านอัตโนมัติ</button>
+        </div>
       </div>
 
       <!-- Chat Feed -->
@@ -273,7 +276,8 @@ function createInitialState() {
       activeLessons: { math: 1, science: 1, english: 1 },
       steps: { math: { 1: 1, 2: 1, 3: 1 }, science: { 1: 1, 2: 1, 3: 1 }, english: { 1: 1, 2: 1, 3: 1 } }, // steps[subject][lesson]
       attemptCountInCurrentStep: 0,
-      soundEnabled: true
+      soundEnabled: true,
+      autoSpeakTutor: false
     },
     stageState: {
       math: {
@@ -466,7 +470,103 @@ function playTone(type) {
 function toggleSound() {
   appState.sessionState.soundEnabled = !appState.sessionState.soundEnabled;
   document.getElementById('sound-btn').textContent = appState.sessionState.soundEnabled ? '🔊' : '🔇';
+  if (!appState.sessionState.soundEnabled) stopSpeaking();   // muting stops any voice immediately
   saveState();
+}
+
+/* ---- Thai voice for P'Mon (Web Speech API) ---- */
+let speakingKey = null;        // key of the tutor message currently being read (null = silent)
+
+function ttsAvailable() {
+  try { return !!(window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function'); } catch (e) { return false; }
+}
+
+// Remove emoji, markdown marks and extra spaces so the voice sounds natural.
+function cleanForSpeech(text) {
+  return String(text == null ? '' : text)
+    .replace(/[\u200d\ufe0f\u20e3]/g, '')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/[*_`#~>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function pickThaiVoice() {
+  try {
+    return (window.speechSynthesis.getVoices() || []).find(v => /^th\b/i.test(v.lang || '') || /^th[-_]/i.test(v.lang || '')) || null;
+  } catch (e) { return null; }
+}
+
+function setSpeakingKey(key) {
+  speakingKey = key;
+  updateSpeakButtons();
+}
+
+// Never throws: returns false when speech is unsupported or there is nothing to say.
+function speakThai(text, key = null) {
+  try {
+    if (!ttsAvailable()) return false;
+    const clean = cleanForSpeech(text);
+    if (!clean) return false;
+    window.speechSynthesis.cancel();            // never overlap two voices
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.lang = 'th-TH';
+    utter.rate = 0.95;
+    const voice = pickThaiVoice();
+    if (voice) utter.voice = voice;
+    utter.onstart = () => setSpeakingKey(key);
+    const done = () => { if (speakingKey === key) setSpeakingKey(null); };
+    utter.onend = done;
+    utter.onerror = done;
+    window.speechSynthesis.speak(utter);
+    return true;
+  } catch (e) { return false; }
+}
+
+function stopSpeaking() {
+  try { if (ttsAvailable()) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  setSpeakingKey(null);
+}
+
+function toggleSpeakMessage(key) {
+  playTone('click');
+  if (speakingKey === key) { stopSpeaking(); return; }
+  const idx = appState.tutorChat.messages.findIndex((m, i) => String(m.id || 'i' + i) === String(key));
+  if (idx < 0) return;
+  if (!speakThai(appState.tutorChat.messages[idx].text, key)) {
+    addTutorMessage('ai', 'เบราว์เซอร์นี้ยังอ่านออกเสียงภาษาไทยไม่ได้ ลองอ่านข้อความเองหรือให้ผู้ใหญ่ช่วยนะ 😊', 0, false, true);
+  }
+}
+
+function updateSpeakButtons() {
+  document.querySelectorAll('[data-speak-key]').forEach(b => {
+    const on = speakingKey !== null && b.dataset.speakKey === String(speakingKey);
+    b.textContent = on ? '⏹️ หยุด' : '🔊 ฟัง';
+    b.setAttribute('aria-label', on ? 'หยุดเสียงพี่ม่อน' : 'ฟังเสียงพี่ม่อน');
+  });
+}
+
+function renderAutoSpeakBtn() {
+  const btn = document.getElementById('auto-speak-btn');
+  if (!btn) return;
+  const on = !!appState.sessionState.autoSpeakTutor;
+  btn.setAttribute('aria-pressed', String(on));
+  btn.className = 'px-2.5 py-1 rounded-xl text-xs font-bold border-2 ' +
+    (on ? 'bg-indigo-600 text-white border-indigo-600' : 'border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50');
+  btn.textContent = on ? '🗣️ อ่านอัตโนมัติ: เปิด' : '🗣️ อ่านอัตโนมัติ';
+}
+
+function toggleAutoSpeak() {
+  playTone('click');
+  appState.sessionState.autoSpeakTutor = !appState.sessionState.autoSpeakTutor;
+  if (!appState.sessionState.autoSpeakTutor) stopSpeaking();
+  saveState();
+  renderAutoSpeakBtn();
+}
+
+function maybeAutoSpeak(msg) {
+  const ss = appState.sessionState;
+  if (msg && msg.sender === 'ai' && !msg.isPending && ss.autoSpeakTutor && ss.soundEnabled) speakThai(msg.text, String(msg.id));
 }
 
 function speakEnglish(text) {
@@ -735,24 +835,30 @@ function getLocalSocraticText(tag, attempt) {
   return list[Math.max(0, idx)];
 }
 
-function addTutorMessage(sender, text, hintLevel = 0, isPending = false) {
-  appState.tutorChat.messages.push({ sender, text, hintLevel, isPending });
+let msgSeq = 0;
+function addTutorMessage(sender, text, hintLevel = 0, isPending = false, silent = false) {
+  const msg = { id: ++msgSeq + Date.now() * 1000, sender, text, hintLevel, isPending };
+  appState.tutorChat.messages.push(msg);
   if (appState.tutorChat.messages.length > 30) appState.tutorChat.messages.shift();
   saveState();
   renderTutorChat();
+  if (!silent) maybeAutoSpeak(msg);   // pending ("thinking...") messages are skipped until the real text arrives
 }
 
 function replaceLastPendingTutorMessage(newText) {
   const msgs = appState.tutorChat.messages;
+  let resolved = null;
   for (let i = msgs.length - 1; i >= 0; i--) {
     if (msgs[i].isPending) {
       msgs[i].text = newText;
       msgs[i].isPending = false;
+      resolved = msgs[i];
       break;
     }
   }
   saveState();
   renderTutorChat();
+  if (resolved) maybeAutoSpeak(resolved);
 }
 
 function escapeHtml(str) {
@@ -761,13 +867,17 @@ function escapeHtml(str) {
 
 function renderTutorChat() {
   const feed = document.getElementById('tutor-chat-feed');
-  feed.innerHTML = appState.tutorChat.messages.map(m => {
+  feed.innerHTML = appState.tutorChat.messages.map((m, i) => {
     if (m.sender === 'ai') {
+      const key = String(m.id || 'i' + i);
+      const on = speakingKey !== null && speakingKey === key;
+      const speakBtn = m.isPending ? '' : `<button onclick="toggleSpeakMessage('${key}')" data-speak-key="${key}" aria-label="${on ? 'หยุดเสียงพี่ม่อน' : 'ฟังเสียงพี่ม่อน'}" class="mt-1.5 block text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold">${on ? '⏹️ หยุด' : '🔊 ฟัง'}</button>`;
       return `
         <div class="flex items-start gap-2 pop-in">
           <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm shrink-0 mt-1">🤖</div>
           <div class="bg-white border-2 border-indigo-100 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-sm sm:text-base text-slate-700 shadow-xs max-w-[88%]">
             ${escapeHtml(m.text)}
+            ${speakBtn}
           </div>
         </div>`;
     }
@@ -970,6 +1080,8 @@ function renderAll() {
     english: [renderEnglishStage, renderEnglish2Stage, renderEnglish3Stage]
   })[sub][lesson - 1]();
   renderObecBadge();
+  renderAutoSpeakBtn();
+  document.getElementById('sound-btn').textContent = appState.sessionState.soundEnabled ? '🔊' : '🔇';
 
   renderTutorChat();
 }
