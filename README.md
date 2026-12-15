@@ -52,7 +52,7 @@ kid-aor/
 └── README.md
 ```
 
-เว็บโหลด [Tailwind CSS](https://tailwindcss.com) (CDN) และฟอนต์ Prompt (Google Fonts) จากอินเทอร์เน็ต จึงต้องออนไลน์ตอนเปิดหน้าครั้งแรกเพื่อให้หน้าตาครบ ตรรกะการเรียนไม่พึ่งเน็ต
+เว็บโหลด [Tailwind CSS](https://tailwindcss.com) (CDN) และฟอนต์ Noto Sans Thai / Prompt (Google Fonts) จากอินเทอร์เน็ต จึงต้องออนไลน์ตอนเปิดหน้าครั้งแรกเพื่อให้หน้าตาครบ ตรรกะการเรียนไม่พึ่งเน็ต (ฟอนต์เนื้อหาหลักคือ Noto Sans Thai ส่วนหัวข้อใช้ Prompt)
 
 ## วิธีเปิดใช้งานในเครื่อง
 
