@@ -5,17 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>คิดอ๋อ! ป.3 — ต้นแบบการเรียนรู้เชิงความเข้าใจ</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Brand theme: remap the palettes the app already uses so no class names have to change.
+    //   indigo  -> secondary navy  #1D3557 (main UI, tutor)
+    //   amber   -> primary yellow  #FFB703 (stars, English, highlights)
+    //   emerald -> success teal    #2EC4B6 (pass banner, Science)
+    tailwind.config = {
+      theme: { extend: { colors: {
+        indigo:  { 50: '#EEF2F8', 100: '#DCE5F1', 200: '#B9C9E0', 300: '#8FA8CB', 400: '#5E7FAE', 500: '#3A5C8C', 600: '#1D3557', 700: '#172B47', 800: '#112037', 900: '#0C1727', 950: '#070E19' },
+        amber:   { 50: '#FFF8E1', 100: '#FFEEB3', 200: '#FFE380', 300: '#FFD34D', 400: '#FFC21F', 500: '#FFB703', 600: '#E6A400', 700: '#8A5A00', 800: '#6B4500', 900: '#4A3000', 950: '#2E1D00' },
+        emerald: { 50: '#EEFBF9', 100: '#D2F5F1', 200: '#A6EAE3', 300: '#6FDACF', 400: '#2EC4B6', 500: '#20A89B', 600: '#12857B', 700: '#0F6E66', 800: '#0E5851', 900: '#0D4944', 950: '#082F2B' }
+      } } }
+    };
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --color-primary: #FFB703;
+      --color-secondary: #1D3557;
+      --color-accent-success: #2EC4B6;
+      --color-accent-hint: #FF6B6B;
+      --color-bg-main: #F8F9FA;
+      --font-heading: 'Prompt', sans-serif;
+      --font-body: 'Noto Sans Thai', sans-serif;
+    }
     body {
-      font-family: 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background-color: #F8FAFC;
-      color: #1E293B;
+      font-family: var(--font-body), 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--color-bg-main);
+      color: var(--color-secondary);
       font-size: 18px;
       line-height: 1.6;
     }
+    h1, h2, h3, h4 { font-family: var(--font-heading); }
+    /* Dark text on the bright yellow (white on #FFB703 is too low-contrast) */
+    .bg-amber-500.text-white, .bg-amber-600.text-white,
+    .hover\:bg-amber-600:hover.text-white { color: var(--color-secondary) !important; }
+    .btn-hint { white-space: nowrap; flex-shrink: 0; background: var(--color-accent-hint); color: var(--color-secondary); }
+    .btn-hint:hover { background: #FF5252; }
     .touch-btn {
       min-height: 52px;
       min-width: 52px;
@@ -87,7 +115,7 @@
       <!-- Utility Controls -->
       <div class="flex items-center gap-2">
         <div class="bg-amber-50 border-2 border-amber-200 px-3 py-1.5 rounded-2xl flex items-center gap-1.5 font-bold text-amber-700" title="ดาวความเข้าใจ">
-          <span>⭐</span><span id="stars-count">0</span><span class="text-xs font-semibold text-amber-600">/18</span>
+          <span>⭐</span><span id="stars-count">0</span><span class="text-xs font-semibold text-amber-700">/18</span>
         </div>
         <button onclick="toggleSound()" id="sound-btn" aria-label="เปิด/ปิดเสียงเอฟเฟกต์" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-lg" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊</button>
         <button onclick="openModal('json-modal')" class="touch-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold" title="ดู State JSON สำหรับ Developer">📊 State</button>
@@ -148,7 +176,7 @@
             <p id="tutor-mode-label" class="text-xs text-indigo-600 font-medium">โหมด: ผู้ช่วยชวนคิด (ไม่เฉลยตรงๆ)</p>
           </div>
         </div>
-        <button onclick="requestManualHint()" class="touch-btn px-3 py-1.5 bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-sm rounded-xl shadow-sm flex items-center gap-1">
+        <button onclick="requestManualHint()" class="touch-btn px-3 py-1.5 btn-hint font-bold text-sm rounded-xl shadow-sm flex items-center gap-1">
           <span>💡</span><span>ขอคำใบ้</span>
         </button>
       </div>
