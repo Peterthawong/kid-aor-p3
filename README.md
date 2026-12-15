@@ -34,7 +34,8 @@
 
 ```
 kid-aor/
-├── kid-aor-p3.html   # แอปทั้งหมด (HTML + CSS + JavaScript ในไฟล์เดียว)
+├── public/
+│   └── index.html    # แอปทั้งหมด (HTML + CSS + JavaScript ในไฟล์เดียว)
 ├── tests/
 │   └── e2e.js        # ชุดทดสอบ End-to-End ด้วย Edge/Chrome แบบ headless
 └── README.md
@@ -44,12 +45,12 @@ kid-aor/
 
 ## วิธีเปิดใช้งานในเครื่อง
 
-เปิดไฟล์ `kid-aor-p3.html` ด้วยเบราว์เซอร์ได้โดยตรง (ดับเบิลคลิก) หรือจะเปิดผ่านเซิร์ฟเวอร์ชั่วคราวก็ได้:
+เปิดไฟล์ `public/index.html` ด้วยเบราว์เซอร์ได้โดยตรง (ดับเบิลคลิก) หรือจะเปิดผ่านเซิร์ฟเวอร์ชั่วคราวก็ได้:
 
 ```bash
-# ในโฟลเดอร์โปรเจกต์
+cd public
 python -m http.server 8080
-# แล้วเปิด http://localhost:8080/kid-aor-p3.html
+# แล้วเปิด http://localhost:8080/
 ```
 
 ล้างความคืบหน้าทั้งหมดได้ที่ 📊 State → "ล้างข้อมูลเริ่มใหม่ทั้งหมด"
@@ -73,11 +74,8 @@ node tests/e2e.js
 
 1. push โปรเจกต์ขึ้น Git repository (GitHub/GitLab)
 2. บน Render เลือก **New → Static Site** แล้วเชื่อม repository
-3. ตั้งค่า **Build Command** เว้นว่าง และ **Publish Directory** เป็น `.`
-4. เพื่อให้เปิดที่ URL หลักได้ ให้เลือกอย่างใดอย่างหนึ่ง:
-   - เปลี่ยนชื่อ `kid-aor-p3.html` เป็น `index.html` (ถ้าเปลี่ยน อย่าลืมแก้ path ใน `tests/e2e.js` ด้วย) หรือ
-   - เพิ่ม Redirects/Rewrites ใน Render: Source `/`, Destination `/kid-aor-p3.html`, Action **Rewrite**
-5. หากเว็บเข้าถึงได้ที่ `https://<ชื่อ>.onrender.com/kid-aor-p3.html` โดยไม่ตั้งค่าเพิ่ม ก็ใช้ลิงก์นั้นได้เช่นกัน
+3. ตั้งค่า **Build Command** เว้นว่าง และ **Publish Directory** เป็น `public`
+4. กด Deploy แล้วเปิด URL หลักของ Render ได้เลย (`public/index.html` ถูกเสิร์ฟที่ `/`)
 
 ## หมายเหตุด้านความปลอดภัย
 

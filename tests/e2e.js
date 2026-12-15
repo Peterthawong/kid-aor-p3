@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * End-to-end test for kid-aor-p3.html (headless Edge/Chrome).
+ * End-to-end test for public/index.html (headless Edge/Chrome).
  *
  *   node tests/e2e.js
  *
@@ -16,7 +16,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const HTML = path.join(ROOT, 'kid-aor-p3.html');
+const HTML = path.join(ROOT, 'public', 'index.html');
 
 function findBrowser() {
   const c = [
