@@ -3252,10 +3252,12 @@ function clearApiSettings() {
 }
 
 function resetAllProgress() {
-  if (!confirm('ต้องการล้างข้อมูลและเริ่มภารกิจใหม่ทั้งหมดใช่ไหม? (การตั้งค่า AI API จะถูกล้างไปด้วย)')) return;
+  if (!confirm('ต้องการล้างข้อมูลและเริ่มภารกิจใหม่ทั้งหมดใช่ไหม? (การตั้งค่า AI API ยังเก็บไว้)')) return;
   stopSpeaking();
+  const apiConfig = appState.apiConfig; // reset clears learning progress only
   localStorage.removeItem(STORAGE_KEY);
-  appState = applyLocalConfig(createInitialState());
+  appState = createInitialState();
+  appState.apiConfig = apiConfig;
   saveState();
   closeModal('json-modal');
   renderAll();
