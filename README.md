@@ -46,7 +46,8 @@
 ```
 kid-aor/
 ├── public/
-│   └── index.html    # แอปทั้งหมด (HTML + CSS + JavaScript ในไฟล์เดียว)
+│   ├── index.html    # แอปทั้งหมด (HTML + CSS + JavaScript ในไฟล์เดียว)
+│   └── assets/       # โลโก้และ favicon
 ├── tests/
 │   └── e2e.js        # ชุดทดสอบ End-to-End ด้วย Edge/Chrome แบบ headless
 └── README.md

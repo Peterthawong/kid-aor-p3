@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>คิดอ๋อ! ป.3 — ต้นแบบการเรียนรู้เชิงความเข้าใจ</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     // Brand theme: remap the palettes the app already uses so no class names have to change.
@@ -39,6 +41,8 @@
       line-height: 1.6;
     }
     h1, h2, h3, h4 { font-family: var(--font-heading); }
+    .brand-logo { height: 52px; width: auto; flex-shrink: 0; }
+    @media (min-width: 640px) { .brand-logo { height: 64px; } }
     /* Dark text on the bright yellow (white on #FFB703 is too low-contrast) */
     .bg-amber-500.text-white, .bg-amber-600.text-white,
     .hover\:bg-amber-600:hover.text-white { color: var(--color-secondary) !important; }
@@ -92,7 +96,7 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <!-- Brand -->
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl shadow-sm">🦉</div>
+        <img src="./assets/kid-aor-logo.png" alt="โลโก้ Kid-aor คิดอ๋อ" width="328" height="192" class="brand-logo" />
         <div>
           <h1 class="text-xl font-bold text-slate-800 leading-tight">คิดอ๋อ! ป.3</h1>
           <p class="text-xs text-slate-500">เรียนแบบเข้าใจ ไม่ต้องท่องจำ</p>
