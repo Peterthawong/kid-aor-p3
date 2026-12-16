@@ -261,6 +261,8 @@
     </div>
   </div>
 
+<!-- Optional, git-ignored: fills in the AI settings on this computer only. Missing file is fine. -->
+<script src="./config.local.js"></script>
 <script>
 /* ============================================================================
    1. CORE STATE & DATA MODEL (Aligned with Section 4 Blueprint)
@@ -439,7 +441,16 @@ function applyContentV2(saved) {
   saved.contentVersion = CONTENT_VERSION;
 }
 
-let appState = loadState();
+let appState = applyLocalConfig(loadState());
+
+// A key in config.local.js takes precedence over whatever the browser has saved.
+function applyLocalConfig(state) {
+  const local = window.KIDAOR_LOCAL_API;
+  if (local && local.apiKey && local.apiKey.trim()) {
+    state.apiConfig = { endpoint: local.endpoint || '', model: local.model || '', apiKey: local.apiKey.trim() };
+  }
+  return state;
+}
 
 function loadState() {
   try {
@@ -3244,7 +3255,7 @@ function resetAllProgress() {
   if (!confirm('ต้องการล้างข้อมูลและเริ่มภารกิจใหม่ทั้งหมดใช่ไหม? (การตั้งค่า AI API จะถูกล้างไปด้วย)')) return;
   stopSpeaking();
   localStorage.removeItem(STORAGE_KEY);
-  appState = createInitialState();
+  appState = applyLocalConfig(createInitialState());
   saveState();
   closeModal('json-modal');
   renderAll();

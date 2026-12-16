@@ -6,3 +6,5 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+# Local API key: never commit
+public/config.local.js
