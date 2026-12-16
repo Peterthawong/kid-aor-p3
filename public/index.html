@@ -277,7 +277,7 @@ function createInitialState() {
   return {
     contentVersion: CONTENT_VERSION,
     studentProfile: {
-      name: "น้องต้นกล้า",
+      name: "น้องหยวน",
       grade: "P3_Term2",
       starsEarned: 0,
       completedSteps: [] // e.g., ["math_1", "science_1"]
@@ -373,7 +373,7 @@ function createInitialState() {
       messages: [
         {
           sender: "ai",
-          text: "สวัสดีจ้าน้องต้นกล้า! พี่ม่อนพร้อมพาหนูไปทดลองแล้ว เลือกวิชาด้านบนแล้วลองลงมือทำได้เลยนะ ถ้าติดตรงไหนถามพี่ม่อนได้เสมอเลย ✨",
+          text: "สวัสดีจ้าน้องหยวน! พี่ม่อนพร้อมพาหนูไปทดลองแล้ว เลือกวิชาด้านบนแล้วลองลงมือทำได้เลยนะ ถ้าติดตรงไหนถามพี่ม่อนได้เสมอเลย ✨",
           hintLevel: 0
         }
       ]
@@ -416,6 +416,10 @@ function migrateState(saved) {
   const oldContent = saved.contentVersion || 1;
   fillDefaults(saved, createInitialState());
   if (oldContent < 2) applyContentV2(saved);
+  // The learner was renamed: update what an earlier visit saved.
+  const oldName = 'น้องต้นกล้า';
+  saved.studentProfile.name = createInitialState().studentProfile.name;
+  saved.tutorChat.messages.forEach(m => { m.text = String(m.text).split(oldName).join(saved.studentProfile.name); });
   return saved;
 }
 
@@ -853,7 +857,7 @@ const SOCRATIC_RULES = {
     "ดวงอาทิตย์ตั้งอยู่กับที่ ส่วนโลกหมุนรอบตัวเอง ด้านที่หันหาดวงอาทิตย์เป็นกลางวัน ด้านที่หันออกเป็นกลางคืน ลองเลือกใหม่นะ 💡"
   ],
   direction_east_west_swap: [
-    "ลองนึกถึงตอนเช้า ดวงอาทิตย์โผล่ขึ้นมาจากทิศไหนนะ และน้องต้นกล้าหันหน้าไปทางไหน? 🌅",
+    "ลองนึกถึงตอนเช้า ดวงอาทิตย์โผล่ขึ้นมาจากทิศไหนนะ และน้องหยวนหันหน้าไปทางไหน? 🌅",
     "จำง่ายๆ: ดวงอาทิตย์ขึ้นทางทิศตะวันออก (East) ถ้าหันหน้าเข้าหาดวงอาทิตย์ที่กำลังขึ้น หน้าเราก็คือทิศนั้น แล้วด้านหลังเราจะเป็นทิศตรงข้ามนะ 🧭",
     "ด้านหน้า = ทิศตะวันออก (E) เพราะดวงอาทิตย์ขึ้นทางนี้ ด้านหลัง = ทิศตะวันตก (W) ซึ่งดวงอาทิตย์ตกทางนั้น ลองเลือกใหม่ดูนะ 💡"
   ],
@@ -2864,7 +2868,7 @@ function earthSVG(rot) {
     const a = (i * 30 * Math.PI) / 180;
     sunRays += `<line x1="${(60 + 46 * Math.cos(a)).toFixed(1)}" y1="${(150 + 46 * Math.sin(a)).toFixed(1)}" x2="${(60 + 60 * Math.cos(a)).toFixed(1)}" y2="${(150 + 60 * Math.sin(a)).toFixed(1)}" stroke="#FFB703" stroke-width="5" stroke-linecap="round"/>`;
   }
-  return `<svg viewBox="0 0 520 300" class="w-full max-w-[560px]" role="img" aria-label="แบบจำลองดวงอาทิตย์ส่องแสงมายังโลก น้องต้นกล้าอยู่ฝั่ง${day ? 'กลางวัน' : 'กลางคืน'}">
+  return `<svg viewBox="0 0 520 300" class="w-full max-w-[560px]" role="img" aria-label="แบบจำลองดวงอาทิตย์ส่องแสงมายังโลก น้องหยวนอยู่ฝั่ง${day ? 'กลางวัน' : 'กลางคืน'}">
     <rect width="520" height="300" rx="20" fill="#0B1B33"/>
     ${[[30, 30], [200, 20], [300, 280], [470, 40], [490, 260], [130, 270], [250, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#fff" opacity=".7"/>`).join('')}
     ${sunRays}<circle cx="60" cy="150" r="40" fill="#FFB703"/>${rays}
@@ -2881,7 +2885,7 @@ function earthSVG(rot) {
 
 function compassSVG(st) {
   const lbl = k => (st[k] ? DIRS[st[k]] : '?');
-  return `<svg viewBox="0 0 360 330" class="w-full max-w-[380px]" role="img" aria-label="เข็มทิศรอบตัวน้องต้นกล้าที่หันหน้าเข้าหาดวงอาทิตย์ขึ้น">
+  return `<svg viewBox="0 0 360 330" class="w-full max-w-[380px]" role="img" aria-label="เข็มทิศรอบตัวน้องหยวนที่หันหน้าเข้าหาดวงอาทิตย์ขึ้น">
     <rect width="360" height="330" rx="20" fill="#E0F2FE"/>
     <rect y="246" width="360" height="84" rx="0" fill="#86EFAC"/>
     <circle cx="180" cy="52" r="30" fill="#FFB703"/><text x="180" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">☀️ ดวงอาทิตย์กำลังขึ้น</text>
@@ -2914,8 +2918,8 @@ function renderScience3Stage() {
     3: 'ด่าน 3: ถ้าโลกไม่มีแสงอาทิตย์ จะเกิดอะไรขึ้น?'
   };
   const scenarios = {
-    1: '🌍 <strong>แบบจำลองโลกและดวงอาทิตย์:</strong> กดปุ่มหมุนโลก ให้ <strong>น้องต้นกล้า 🧑</strong> ไปอยู่ฝั่ง <strong>กลางคืน</strong> แล้วตอบคำถามว่ากลางวัน-กลางคืนเกิดจากอะไร',
-    2: '🌅 <strong>ตอนเช้า</strong> น้องต้นกล้ายืนหันหน้าตรงเข้าหาดวงอาทิตย์ที่กำลังขึ้น เลือกทิศบนเข็มทิศรอบตัวน้อง ว่า <strong>ด้านหน้า</strong> และ <strong>ด้านหลัง</strong> คือทิศอะไร',
+    1: '🌍 <strong>แบบจำลองโลกและดวงอาทิตย์:</strong> กดปุ่มหมุนโลก ให้ <strong>น้องหยวน 🧑</strong> ไปอยู่ฝั่ง <strong>กลางคืน</strong> แล้วตอบคำถามว่ากลางวัน-กลางคืนเกิดจากอะไร',
+    2: '🌅 <strong>ตอนเช้า</strong> น้องหยวนยืนหันหน้าตรงเข้าหาดวงอาทิตย์ที่กำลังขึ้น เลือกทิศบนเข็มทิศรอบตัวน้อง ว่า <strong>ด้านหน้า</strong> และ <strong>ด้านหลัง</strong> คือทิศอะไร',
     3: '🔦 <strong>ทดลองกดสวิตช์ "ถ้าโลกไม่มีแสงอาทิตย์"</strong> แล้วสังเกตพืช ความอบอุ่น และแผงโซลาร์เซลล์ จากนั้นเลือกแหล่งพลังงานธรรมชาติที่ผลิตไฟฟ้าได้'
   };
   setStageHeader('วิทยาศาสตร์ ป.3 • โลก ดวงอาทิตย์ และทิศ', 'bg-emerald-100 text-emerald-700', titles[step], scenarios[step]);
@@ -2926,18 +2930,18 @@ function renderScience3Stage() {
     html = `<div class="flex flex-col items-center gap-3">${earthSVG(st.rot)}
       <div class="flex flex-wrap items-center justify-center gap-3">
         <button onclick="rotateEarth()" class="touch-btn px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm">↻ หมุนโลก 90°</button>
-        <span id="earth-state" class="px-4 py-2 rounded-2xl font-bold ${day ? 'bg-amber-100 text-amber-900' : 'bg-slate-800 text-white'}">น้องต้นกล้าอยู่ฝั่ง${day ? 'กลางวัน ☀️' : 'กลางคืน 🌙'}</span>
+        <span id="earth-state" class="px-4 py-2 rounded-2xl font-bold ${day ? 'bg-amber-100 text-amber-900' : 'bg-slate-800 text-white'}">น้องหยวนอยู่ฝั่ง${day ? 'กลางวัน ☀️' : 'กลางคืน 🌙'}</span>
       </div></div>
       ${st.nightReached && !st.solved ? `<div class="pop-in bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-4 space-y-2">
         <p class="font-bold text-indigo-900">🧠 กลางวัน-กลางคืนเกิดจากอะไร?</p>
         <div class="flex flex-col sm:flex-row gap-2">
           <button onclick="answerDayNight('sun_moves')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ก) ดวงอาทิตย์วิ่งรอบโลก</button>
           <button onclick="answerDayNight('earth_spins')" class="touch-btn flex-1 px-4 py-2 bg-white hover:bg-indigo-100 border-2 border-indigo-200 rounded-xl text-sm font-semibold">ข) โลกหมุนรอบตัวเอง</button>
-        </div></div>` : (!st.nightReached ? '<p class="text-center text-sm text-slate-500">หมุนโลกให้น้องต้นกล้าไปอยู่ฝั่งกลางคืนก่อน แล้วจะมีคำถามให้ตอบ 🌙</p>' : '')}`;
+        </div></div>` : (!st.nightReached ? '<p class="text-center text-sm text-slate-500">หมุนโลกให้น้องหยวนไปอยู่ฝั่งกลางคืนก่อน แล้วจะมีคำถามให้ตอบ 🌙</p>' : '')}`;
   } else if (step === 2) {
     html = `<div class="flex flex-col items-center gap-3">${compassSVG(st)}
       ${['front', 'back'].map(k => `<div class="w-full bg-white border-2 border-slate-200 rounded-2xl p-3 space-y-2" role="group" aria-label="ทิศ${k === 'front' ? 'ด้านหน้า' : 'ด้านหลัง'}">
-        <p class="font-bold text-slate-800">${k === 'front' ? '⬆️ ด้านหน้า (หันหาดวงอาทิตย์ที่กำลังขึ้น) คือทิศ:' : '⬇️ ด้านหลังของน้องต้นกล้า คือทิศ:'}</p>
+        <p class="font-bold text-slate-800">${k === 'front' ? '⬆️ ด้านหน้า (หันหาดวงอาทิตย์ที่กำลังขึ้น) คือทิศ:' : '⬇️ ด้านหลังของน้องหยวน คือทิศ:'}</p>
         <div class="flex flex-wrap gap-2">${Object.keys(DIRS).map(d => `<button onclick="pickDirection('${k}', '${d}')" aria-pressed="${st[k] === d}" class="touch-btn px-4 py-2 rounded-xl font-bold border-2 ${st[k] === d ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'}">${DIRS[d]}</button>`).join('')}</div></div>`).join('')}
       <div class="w-full flex justify-end"><button onclick="checkCompass()" class="touch-btn px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-lg shadow-sm">ตรวจทิศ ✓</button></div></div>`;
   } else {
@@ -2954,7 +2958,7 @@ function renderScience3Stage() {
   if (st.solved) {
     completeCurrentStep({
       1: 'เก่งมาก! กลางวัน-กลางคืนเกิดจากโลกหมุนรอบตัวเอง ด้านที่หันหาดวงอาทิตย์เป็นกลางวัน ด้านที่หันออกเป็นกลางคืน',
-      2: 'ยอดเยี่ยม! ดวงอาทิตย์ขึ้นทางทิศตะวันออก (หน้าน้องต้นกล้า) และตกทางทิศตะวันตก (ด้านหลัง)',
+      2: 'ยอดเยี่ยม! ดวงอาทิตย์ขึ้นทางทิศตะวันออก (หน้าน้องหยวน) และตกทางทิศตะวันตก (ด้านหลัง)',
       3: 'สุดยอด! ดวงอาทิตย์ให้แสงและความอบอุ่นแก่พืชและสิ่งมีชีวิต และลม น้ำ แสงอาทิตย์ ใช้ผลิตไฟฟ้าได้'
     }[step]);
   }
